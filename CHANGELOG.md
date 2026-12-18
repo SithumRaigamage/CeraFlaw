@@ -16,7 +16,7 @@ All notable changes to CeraFlaw are recorded here. The format follows
 - MIT `LICENSE`.
 - 2.0 product plan: recommendations for a mobile-first product, a better dataset,
   UI redesign and new features, a 121-story backlog, new personas, and ADR 0009
-  (proposed hybrid mobile architecture).
+  (accepted hybrid mobile architecture).
 - Claude Code setup: `CLAUDE.md` files, shared settings, a format hook, project
   skills and a reviewer agent.
 

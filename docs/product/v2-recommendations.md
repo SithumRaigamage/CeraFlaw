@@ -43,7 +43,7 @@ flowchart LR
 - **Keep one Flutter codebase** for iOS, Android, tablet, desktop and web, with adaptive
   layouts: phone (bottom navigation, one-hand use) → tablet → desktop/web (dashboard).
 
-This is recorded as a proposal in [ADR 0009](../architecture/adr/0009-mobile-first-hybrid.md).
+This was accepted by the product owner and is recorded in [ADR 0009](../architecture/adr/0009-mobile-first-hybrid.md).
 
 ### Why not phone-only?
 
@@ -131,7 +131,7 @@ public ceramic tile defect sets on Roboflow Universe and Mendeley Data.
 
 ## Decisions needed from the product owner
 
-1. Confirm the hybrid phone-first architecture (ADR 0009).
+1. ~~Confirm the hybrid phone-first architecture~~: accepted (ADR 0009).
 2. Choose cloud hosting (for example Firebase/Supabase for speed, or a self-hosted
    API for plants that need on-premise data).
 3. Agree the defect taxonomy with QC staff before relabelling.

@@ -1,6 +1,6 @@
 # 0009. Mobile-first hybrid architecture
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-18
 
 ## Context
