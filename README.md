@@ -1,13 +1,123 @@
-Follow these steps before running the application
+# CeraFlaw
 
-Clear Flutter Cache: Sometimes, cached data can cause issues. Run the following command in your terminal or command prompt to clear Flutter's cache:
+[![Backend CI](https://github.com/SithumRaigamage/CeraFlaw/actions/workflows/backend.yml/badge.svg?branch=develop)](https://github.com/SithumRaigamage/CeraFlaw/actions/workflows/backend.yml)
+[![Frontend CI](https://github.com/SithumRaigamage/CeraFlaw/actions/workflows/frontend.yml/badge.svg?branch=develop)](https://github.com/SithumRaigamage/CeraFlaw/actions/workflows/frontend.yml)
 
-flutter clean
+AI visual inspection for ceramic tiles. A camera watches tiles pass a counting
+line, a YOLO model detects **edge chipping**, **surface defects** and
+**line/cracks**, and each defect is counted once per batch. Operators run
+inspections and review production history from a desktop app.
 
-Reinstall Dependencies: After clearing the cache, reinstall the project dependencies by running:
+## How it works
 
+```
+ camera / video ──► backend (Python)                       desktop app (Flutter)
+                    ├─ YOLO model ─► tracker ─► line counter      │
+                    ├─ SQLite history                             │
+                    └─ REST API  ◄──────────── HTTP ──────────────┘
+```
+
+- **`backend/`**: the `ceraflaw` Python package. It reads the camera in a
+  background thread, runs detection, tracks each defect so it's only counted once,
+  and serves a REST API.
+- **`frontend/`**: the Flutter desktop app for macOS, Windows and Linux. You start
+  an inspection with a batch ID and tile size, watch the live annotated feed and
+  counts, then finish to save the run to history.
+
+## Quick start
+
+### 1. Backend
+
+Needs Python 3.11 or later.
+
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python -m ceraflaw
+```
+
+The API is then at `http://127.0.0.1:5000`. Check it with
+`curl http://127.0.0.1:5000/api/health`.
+
+To try it without a camera, point it at the sample video:
+
+```bash
+CERAFLAW_CAMERA=tests/data/sample.mp4 python -m ceraflaw
+```
+
+### 2. Desktop app
+
+Needs the Flutter stable SDK.
+
+```bash
+cd frontend
 flutter pub get
+flutter run -d macos        # or windows / linux
+```
 
-Run Flutter Doctor: Check if there are any issues with your Flutter installation or project configuration by running:
+The home screen shows **Backend connected** when the app can reach the API.
 
-flutter doctor
+### Docker (backend only)
+
+```bash
+docker build -t ceraflaw-backend backend
+docker run -p 5000:5000 -v ceraflaw-data:/data \
+  -e CERAFLAW_CAMERA=rtsp://camera.local/stream ceraflaw-backend
+```
+
+Docker on macOS and Windows can't reach a USB camera. Use a network stream or a
+video file there, or run the backend natively.
+
+## Configuration
+
+All backend settings are optional environment variables. See
+[`backend/.env.example`](backend/.env.example).
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `CERAFLAW_CAMERA` | `0` | Camera index, or a path or URL to a video or stream |
+| `CERAFLAW_MODEL_PATH` | `models/model_n.pt` | YOLO weights |
+| `CERAFLAW_PORT` | `5000` | API port |
+| `CERAFLAW_DB_PATH` | `data/ceraflaw.db` | Inspection history database |
+| `CERAFLAW_CONFIDENCE` | `0.25` | Minimum detection confidence |
+| `CERAFLAW_LINE_X` / `CERAFLAW_LINE_OFFSET` | `512` / `15` | Counting line position and tolerance (px, on a 1024x768 frame) |
+| `CERAFLAW_SHOW_WINDOW` | `0` | `1` opens an OpenCV preview window |
+
+The app's backend address is set in **Settings** inside the app.
+
+## API
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/health` | Liveness and version |
+| POST | `/api/detection/start` | Body `{"batch_id": "...", "tile_size": "60x60"}` |
+| POST | `/api/detection/stop` | Stops detection and saves the run to history |
+| GET | `/api/detection/status` | Running flag, batch, live counts, last error |
+| GET | `/api/detection/frame` | Latest annotated frame (JPEG) |
+| GET | `/api/detection/stream` | Live MJPEG stream |
+| GET / DELETE | `/api/history` | List or clear saved inspections |
+
+## Models
+
+Weights live in `backend/models/`. `model_n.pt` (YOLOv8n) is the default. The
+others (`model_s`, `model_m`, `model_2dn`, `withoutbg`) are alternatives you can
+select with `CERAFLAW_MODEL_PATH`. Class names are in `models/classes.txt`.
+
+## Development
+
+- Branching, commit style and local checks are in [CONTRIBUTING.md](CONTRIBUTING.md).
+- Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+- Releases: merge `develop` into `main`, then tag `vX.Y.Z`. The release workflow
+  builds the desktop apps for all three platforms plus a backend archive, and
+  publishes a GitHub release using the notes from the changelog.
+
+```bash
+# backend
+cd backend && pip install -r requirements-dev.txt && ruff check . && python -m pytest
+# frontend
+cd frontend && dart format lib test && flutter analyze && flutter test
+```
+
+The end-user manual is at [`frontend/assets/manual.md`](frontend/assets/manual.md),
+and you can also open it from the app.
