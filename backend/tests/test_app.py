@@ -97,3 +97,11 @@ def test_stop_saves_run_when_video_already_ended(client, worker):
     [row] = client.get("/api/history").json
     assert row["surface_defect_count"] == 4
     assert row["ended_at"] is not None
+
+
+def test_latest_frame(client, worker):
+    assert client.get("/api/detection/frame").status_code == 404
+    worker.latest_jpeg = b"\xff\xd8jpeg"
+    r = client.get("/api/detection/frame")
+    assert r.status_code == 200
+    assert r.mimetype == "image/jpeg"
