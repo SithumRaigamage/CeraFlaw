@@ -1,7 +1,6 @@
 # CeraFlaw
 
-[![Backend CI](https://github.com/SithumRaigamage/CeraFlaw/actions/workflows/backend.yml/badge.svg?branch=develop)](https://github.com/SithumRaigamage/CeraFlaw/actions/workflows/backend.yml)
-[![Frontend CI](https://github.com/SithumRaigamage/CeraFlaw/actions/workflows/frontend.yml/badge.svg?branch=develop)](https://github.com/SithumRaigamage/CeraFlaw/actions/workflows/frontend.yml)
+[![CI](https://github.com/SithumRaigamage/CeraFlaw/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/SithumRaigamage/CeraFlaw/actions/workflows/ci.yml)
 
 AI visual inspection for ceramic tiles. A camera watches tiles pass a counting
 line, a YOLO model detects **edge chipping**, **surface defects** and
