@@ -13,6 +13,7 @@ All notable changes to CeraFlaw are recorded here. The format follows
   configuration, deployment, troubleshooting and release process.
 - `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CODEOWNERS` and a fuller contributing guide.
 - Docs CI: markdown lint, OpenAPI validation and link checking.
+- MIT `LICENSE`.
 - Claude Code setup: `CLAUDE.md` files, shared settings, a format hook, project
   skills and a reviewer agent.
 

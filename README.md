@@ -126,3 +126,7 @@ cd frontend && dart format lib test && flutter analyze && flutter test
 
 The end-user manual is at [`frontend/assets/manual.md`](frontend/assets/manual.md),
 and you can also open it from the app.
+
+## License
+
+CeraFlaw is released under the [MIT License](LICENSE).
