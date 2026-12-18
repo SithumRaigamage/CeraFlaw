@@ -1,10 +1,11 @@
 import os
+
 import cv2
 
 savedata_dir = "backend//Frames"
 os.makedirs(savedata_dir, exist_ok=True)
 
-def extractFrames(videoPath=None, maxFrames=None):
+def extractFrames(videoPath=None, maxFrames=None, show=True):
     """
     change maxFrames to None when calling to indefinite run
     """
@@ -17,27 +18,29 @@ def extractFrames(videoPath=None, maxFrames=None):
 
     # Video Capture Loop
     while maxFrames is None or currentFrame < maxFrames:
-        progress, frame = vidCam.read()  # read frames from 
+        progress, frame = vidCam.read()  # read frames from
         if not progress:
             print("No frame captured")
             break
-        
-        cv2.imshow("VideoStream", frame)  # video stream
-        
+
+        if show:
+            cv2.imshow("VideoStream", frame)  # video stream
+
         # save frames
         path = os.path.join(savedata_dir, f"frame{currentFrame}.jpg")
         cv2.imwrite(path, frame)
         # print(f"Saved frame: {currentFrame}")
         # print(f"Saved frame {currentFrame} to {path}")
-        
+
         currentFrame += 1  # frame counting
-        
+
         # manual exit (press q)
-        if cv2.waitKey(1) & 0xFF == ord("q"):
+        if show and cv2.waitKey(1) & 0xFF == ord("q"):
             break
 
     vidCam.release()  # Release the video capture object
-    cv2.destroyAllWindows()  # Close all OpenCV windows
+    if show:
+        cv2.destroyAllWindows()  # Close all OpenCV windows
 
 ## testing purposes ##
 def testExtractFrames():

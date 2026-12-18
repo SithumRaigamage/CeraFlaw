@@ -1,0 +1,30 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Runtime output
+*.log
+backend/Frames/
+backend/runs/
+backend/predict*/
+runs/
+
+# Local app data written at runtime
+frontend/notes.json
+frontend/production_history.json

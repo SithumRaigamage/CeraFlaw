@@ -1,15 +1,17 @@
-import unittest
 import json
-import sys
 import os
+import sys
+import unittest
+
 # append path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from server import app
 
+
 class TestFlaskApp(unittest.TestCase):
-    
+
     def setUp(self):
-        # set testing mode 
+        # set testing mode
         app.testing = True
         # set a test client
         self.app = app.test_client()

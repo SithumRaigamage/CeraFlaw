@@ -28,7 +28,7 @@ def detectMotion(frame, prevFrame):
     else:
         gray = frame
 
-    if len(prevFrame.shape) == 3: 
+    if len(prevFrame.shape) == 3:
         prevGray = cv2.cvtColor(prevFrame, cv2.COLOR_BGR2GRAY)
     else:
         prevGray = prevFrame
@@ -37,7 +37,7 @@ def detectMotion(frame, prevFrame):
     frameDiff = cv2.absdiff(prevGray, gray)
     # Converting grayscale img to binary (Sensitivity)
     _, binaryImg = cv2.threshold(frameDiff, 30, 255, cv2.THRESH_BINARY)
-    # _ to ignore status from status and thresholded imaged returned from .threshold() 
+    # _ to ignore status from status and thresholded imaged returned from .threshold()
 
     """
     # Note
@@ -57,7 +57,7 @@ def detectMotion(frame, prevFrame):
     # Note
     threshold for the minimum contour area considered significant enough to be classified as motion.
     lower to high sensitivity
-    """   
+    """
     return motionDetected
 
 # Only runs is ran directly

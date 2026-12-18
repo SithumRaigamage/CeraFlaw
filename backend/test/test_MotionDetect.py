@@ -1,13 +1,15 @@
-import cv2
 import os
 import sys
 import unittest
+
+import cv2
 
 # append path to import FrameExtract.py
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 # import function
 from FrameExtractMotion import detectMotion
+
 
 class TestDetectMotion(unittest.TestCase):
     def test_detectMotion_with_motion(self):

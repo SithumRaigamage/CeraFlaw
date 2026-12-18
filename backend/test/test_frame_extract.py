@@ -1,7 +1,8 @@
 import os
-import cv2
 import sys
 import unittest
+
+import cv2
 
 # Append parent directory to the Python path to import FrameExtract.py
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -9,13 +10,14 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 # Import the function to be tested
 from FrameExtract import extractFrames, savedata_dir
 
+
 class TestFrameExtract(unittest.TestCase):
     def test_extractFrames(self):
         # Create savedata directory
         os.makedirs(savedata_dir, exist_ok=True)
 
         # Extract frames from test video
-        extractFrames(videoPath=os.path.join(os.path.dirname(__file__), "test_frame_video.mp4"), maxFrames=50)
+        extractFrames(videoPath=os.path.join(os.path.dirname(__file__), "test_frame_video.mp4"), maxFrames=50, show=False)
 
         # Check if savedata directory exists
         self.assertTrue(os.path.exists(savedata_dir))
