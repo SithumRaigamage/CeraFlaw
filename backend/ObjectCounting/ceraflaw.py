@@ -1,10 +1,11 @@
 # Import necessary libraries
+import threading
+
 import cv2
 import pandas as pd
 import requests
-from ultralytics import YOLO
 from tracker import *
-import threading
+from ultralytics import YOLO
 
 
 class ObjectCounting:
@@ -29,7 +30,7 @@ class ObjectCounting:
 
     def load_classes(self, class_file_path):
         # Load class names from a file
-        with open(class_file_path, "r") as file:
+        with open(class_file_path) as file:
             return file.read().split("\n")
 
     def send_counts_to_api(self, count_data):
@@ -74,7 +75,7 @@ class ObjectCounting:
             elif 'line/crack' in class_name:
                 list3.append([x1, y1, x2, y2])
                 line_crack.append(class_name)
-        
+
         # Update trackers with new detections
         bbox1_idx = self.tracker1.update(list1)
         bbox2_idx = self.tracker2.update(list2)
@@ -92,7 +93,7 @@ class ObjectCounting:
 
                 # Draw bounding box and label
                 cv2.rectangle(frame, (int(x3), int(y3)), (int(x4), int(y4)), (255, 0, 0), 2)
-                cv2.putText(frame, f"edge chipping", (int(x3), int(y4)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1, cv2.LINE_AA)
+                cv2.putText(frame, "edge chipping", (int(x3), int(y4)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1, cv2.LINE_AA)
 
                 # Check if the object is within the specified range
                 if (self.cx1 + self.offset) > cxe > (self.cx1 - self.offset):
@@ -112,7 +113,7 @@ class ObjectCounting:
 
                     # Draw bounding box and label
                     cv2.rectangle(frame, (int(x5), int(y5)), (int(x6), int(y6)), (0, 255, 0), 2)
-                    cv2.putText(frame, f"surface detect", (int(x5), int(y6)),
+                    cv2.putText(frame, "surface detect", (int(x5), int(y6)),
                                 cv2.FONT_HERSHEY_SIMPLEX,
                                 0.5, (0, 0, 0), 1, cv2.LINE_AA)
 
@@ -134,7 +135,7 @@ class ObjectCounting:
 
                     # Draw bounding box and label
                     cv2.rectangle(frame, (int(x7), int(y7)), (int(x8), int(y8)), (0, 0, 255), 2)
-                    cv2.putText(frame, f"line/crack", (int(x7), int(y8)),
+                    cv2.putText(frame, "line/crack", (int(x7), int(y8)),
                                 cv2.FONT_HERSHEY_SIMPLEX,
                                 0.5, (0, 0, 0), 1, cv2.LINE_AA)
 
@@ -181,7 +182,7 @@ class ObjectCounting:
 
 
 # Initialize the object counter with specified parameters
-object_counter = ObjectCounting('backend/ObjectCounting/model_n.pt', 'http://localhost:5000/update_counts', "backend/ObjectCounting/defect.txt")
+object_counter = ObjectCounting('backend/models/model_n.pt', 'http://localhost:5000/update_counts', "backend/models/classes.txt")
 
 # Start the object counting process
 object_counter.run()
