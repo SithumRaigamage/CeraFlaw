@@ -1,16 +1,8 @@
 name: Backend CI
 
 on:
-  push:
-    branches: [main, develop]
-    paths: ["backend/**", ".github/workflows/backend.yml"]
-  pull_request:
-    branches: [main, develop]
-    paths: ["backend/**", ".github/workflows/backend.yml"]
-
-concurrency:
-  group: backend-${{ github.ref }}
-  cancel-in-progress: true
+  # Called from ci.yml, which decides whether backend changed.
+  workflow_call:
 
 jobs:
   lint:

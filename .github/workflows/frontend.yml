@@ -1,16 +1,8 @@
 name: Frontend CI
 
 on:
-  push:
-    branches: [main, develop]
-    paths: ["frontend/**", ".github/workflows/frontend.yml"]
-  pull_request:
-    branches: [main, develop]
-    paths: ["frontend/**", ".github/workflows/frontend.yml"]
-
-concurrency:
-  group: frontend-${{ github.ref }}
-  cancel-in-progress: true
+  # Called from ci.yml, which decides whether frontend changed.
+  workflow_call:
 
 jobs:
   analyze-and-test:
