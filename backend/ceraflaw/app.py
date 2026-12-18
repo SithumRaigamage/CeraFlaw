@@ -116,6 +116,13 @@ def create_app(
 
         return Response(frames(), mimetype="multipart/x-mixed-replace; boundary=frame")
 
+    @app.get("/api/detection/frame")
+    def api_frame():
+        jpeg = worker.latest_jpeg
+        if jpeg is None:
+            return error("No frame available yet", 404)
+        return Response(jpeg, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
+
     @app.get("/api/history")
     def api_history():
         return jsonify(db.list_inspections())
