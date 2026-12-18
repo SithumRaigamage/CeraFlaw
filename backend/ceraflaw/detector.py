@@ -96,8 +96,14 @@ class DefectCounter:
                 p1, p2 = (int(x1), int(y1)), (int(x2), int(y2))
                 cv2.rectangle(frame, p1, p2, COLOURS[key], 2)
                 cv2.putText(
-                    frame, key.replace("_", " "), (int(x1), int(y2)),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1, cv2.LINE_AA,
+                    frame,
+                    key.replace("_", " "),
+                    (int(x1), int(y2)),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.5,
+                    (0, 0, 0),
+                    1,
+                    cv2.LINE_AA,
                 )
                 if abs(cx - self.line_x) < self.line_offset:
                     cv2.circle(frame, (cx, cy), 4, (0, 255, 0), -1)

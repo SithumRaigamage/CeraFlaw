@@ -21,8 +21,14 @@ CREATE TABLE IF NOT EXISTS inspections (
 """
 
 COLUMNS = (
-    "id", "batch_id", "tile_size", "started_at", "ended_at",
-    "edge_chipping_count", "surface_defect_count", "line_crack_count",
+    "id",
+    "batch_id",
+    "tile_size",
+    "started_at",
+    "ended_at",
+    "edge_chipping_count",
+    "surface_defect_count",
+    "line_crack_count",
 )
 
 
