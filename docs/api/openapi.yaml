@@ -1,0 +1,219 @@
+openapi: 3.1.0
+info:
+  title: CeraFlaw backend API
+  version: 1.0.0
+  description: |
+    REST API of the CeraFlaw backend (`python -m ceraflaw`). It controls defect
+    detection and serves inspection history. There is no authentication; bind it to
+    localhost or a trusted network only.
+servers:
+  - url: http://127.0.0.1:5000
+    description: Default local backend
+tags:
+  - name: system
+  - name: detection
+  - name: history
+  - name: legacy
+    description: Routes used by app versions before 1.0. Deprecated; will be removed in 2.0.
+paths:
+  /api/health:
+    get:
+      tags: [system]
+      summary: Liveness and version
+      operationId: getHealth
+      responses:
+        "200":
+          description: The backend is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, version]
+                properties:
+                  status: { type: string, const: ok }
+                  version: { type: string, example: 1.0.0 }
+  /api/detection/start:
+    post:
+      tags: [detection]
+      summary: Start an inspection
+      description: Starts the detection worker on the configured camera and creates an inspection record. The model is loaded on the first start, so this call can take a few seconds the first time.
+      operationId: startDetection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [batch_id, tile_size]
+              properties:
+                batch_id: { type: string, minLength: 1, example: B-2026-118 }
+                tile_size: { type: string, minLength: 1, example: 60x60 }
+      responses:
+        "201":
+          description: Detection started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/detection/stop:
+    post:
+      tags: [detection]
+      summary: Finish the inspection and save it
+      description: Stops the worker if it is still running and saves end time and counts. Also saves the run when the video source has already ended on its own.
+      operationId: stopDetection
+      responses:
+        "200":
+          description: Final status with the saved counts. `running` is false.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/detection/status:
+    get:
+      tags: [detection]
+      summary: Live state and counts
+      operationId: getStatus
+      responses:
+        "200":
+          description: Current status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+  /api/detection/frame:
+    get:
+      tags: [detection]
+      summary: Latest annotated frame
+      operationId: getFrame
+      responses:
+        "200":
+          description: "JPEG image, 1024x768, with boxes and the counting line drawn. Sent with `Cache-Control: no-store`."
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/detection/stream:
+    get:
+      tags: [detection]
+      summary: Live MJPEG stream
+      description: Multipart stream of JPEG frames, about 20 per second at most. The response ends when detection stops. Open it in a browser or an `<img>` tag.
+      operationId: getStream
+      responses:
+        "200":
+          description: MJPEG stream.
+          content:
+            multipart/x-mixed-replace; boundary=frame:
+              schema: { type: string, format: binary }
+  /api/history:
+    get:
+      tags: [history]
+      summary: List saved inspections
+      description: Newest first, at most 500 rows.
+      operationId: listHistory
+      responses:
+        "200":
+          description: Inspections.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Inspection" }
+    delete:
+      tags: [history]
+      summary: Delete all saved inspections
+      operationId: clearHistory
+      responses:
+        "204": { description: History cleared. }
+  /:
+    get:
+      tags: [legacy]
+      deprecated: true
+      summary: Stop detection (pre-1.0)
+      parameters:
+        - { name: stop, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Same body as POST /api/detection/stop.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [legacy]
+      deprecated: true
+      summary: Start detection (pre-1.0)
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [start]
+              properties:
+                start: { type: string }
+                batch_id: { type: string, default: unknown }
+                tile_size: { type: string, default: unknown }
+      responses:
+        "200":
+          description: Detection started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /get_counts:
+    get:
+      tags: [legacy]
+      deprecated: true
+      summary: Live counts only (pre-1.0)
+      responses:
+        "200":
+          description: Counts.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Counts" }
+components:
+  schemas:
+    Counts:
+      type: object
+      required: [edge_chipping_count, surface_defect_count, line_crack_count]
+      properties:
+        edge_chipping_count: { type: integer, minimum: 0 }
+        surface_defect_count: { type: integer, minimum: 0 }
+        line_crack_count: { type: integer, minimum: 0 }
+    Status:
+      type: object
+      required: [running, batch_id, tile_size, counts, error]
+      properties:
+        running: { type: boolean, description: True while the worker thread is alive. }
+        batch_id: { type: [string, "null"] }
+        tile_size: { type: [string, "null"] }
+        counts: { $ref: "#/components/schemas/Counts" }
+        error:
+          type: [string, "null"]
+          description: Last worker error, for example a camera that could not be opened.
+    Inspection:
+      type: object
+      required: [id, batch_id, tile_size, started_at, ended_at, edge_chipping_count, surface_defect_count, line_crack_count]
+      properties:
+        id: { type: integer }
+        batch_id: { type: string }
+        tile_size: { type: string }
+        started_at: { type: string, format: date-time, description: UTC, ISO 8601, seconds precision. }
+        ended_at: { type: [string, "null"], format: date-time, description: Null while running or if the backend stopped before the run was finished. }
+        edge_chipping_count: { type: integer }
+        surface_defect_count: { type: integer }
+        line_crack_count: { type: integer }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, example: Detection is already running }
+  responses:
+    Error:
+      description: Error with a human-readable message.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
