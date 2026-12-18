@@ -13,7 +13,7 @@ The backend address defaults to `http://127.0.0.1:5000` and can be changed in **
 
 ## Layout
 
-```
+```text
 lib/
   main.dart                 entry point, loads settings
   src/app.dart              MaterialApp, themes, service wiring

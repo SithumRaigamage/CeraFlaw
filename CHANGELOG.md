@@ -6,6 +6,22 @@ All notable changes to CeraFlaw are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Full documentation set in `docs/`: product vision, personas, user stories with
+  acceptance criteria, requirements, roadmap, architecture overview with diagrams,
+  tech stack, decision records, OpenAPI spec, database, model card, test strategy,
+  configuration, deployment, troubleshooting and release process.
+- `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CODEOWNERS` and a fuller contributing guide.
+- Docs CI: markdown lint, OpenAPI validation and link checking.
+- Claude Code setup: `CLAUDE.md` files, shared settings, a format hook, project
+  skills and a reviewer agent.
+
+### Changed
+- Backend CI also checks `ruff format`.
+
+### Removed
+- Stale `backend/__pycache__` files that were still tracked.
+
 ## [1.0.0]
 
 ### Added

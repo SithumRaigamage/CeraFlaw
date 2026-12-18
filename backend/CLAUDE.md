@@ -1,0 +1,31 @@
+# Backend (`ceraflaw` package)
+
+Python 3.11+, Flask 3 served by Waitress, Ultralytics YOLO, OpenCV, SQLite.
+
+## Module map
+
+| File | What it does |
+|---|---|
+| `ceraflaw/__main__.py` | Entry point: builds `Config`, logging, serves `create_app` with Waitress (8 threads). |
+| `ceraflaw/config.py` | Frozen `Config` dataclass; each field reads `CERAFLAW_<NAME>`. Add new settings here only. |
+| `ceraflaw/app.py` | `create_app(config, worker=None, db=None)`. All routes. Run state in a `state` dict. Errors via `error(message, status)` -> `{"error": ...}`. |
+| `ceraflaw/worker.py` | `DetectionWorker`: daemon thread, lazy model load on first `start()`, catches exceptions into `.error`, publishes JPEG under a lock. |
+| `ceraflaw/detector.py` | `DefectCounter.process_frame`: resize to 1024x768, map class names via `DEFECT_TYPES`, per-type `Tracker`, count near `line_x`. `yolo_predictor` wraps YOLO (lazy import). |
+| `ceraflaw/tracker.py` | Centroid tracker, 35 px match distance. |
+| `ceraflaw/db.py` | `Database`: one `inspections` table, one connection, `threading.Lock`. |
+
+## Conventions
+
+- `from __future__ import annotations` at the top of every module; type hints on public functions.
+- Ruff rules E, F, W, I, B, UP; line length 100 (`ruff.toml`). Run `ruff check .` and `ruff format` on changed files.
+- Log with `logging.getLogger(__name__)`; never `print`.
+- Don't import `ultralytics` at module level; it is slow and tests must not load it.
+- Counts dict keys are `edge_chipping_count`, `surface_defect_count`, `line_crack_count` everywhere (API, DB, app). Adding a defect type touches all three; use the `add-defect-class` skill.
+- Timestamps are UTC ISO 8601 with seconds (`datetime.now(UTC).isoformat(timespec="seconds")`).
+
+## Testing
+
+- `python -m pytest` from `backend/`. Fixtures in `tests/conftest.py`: `ScriptedPredictor` (preset detections per frame), `make_counter`, `blank_frame`, in-memory `db`, a fake worker and Flask `client`.
+- API tests go in `tests/test_app.py` using the injected fake worker; never start a real camera.
+- `tests/data/sample.mp4` is a short clip for worker tests and manual runs.
+- CI installs CPU-only PyTorch first and sets `QT_QPA_PLATFORM=offscreen`.

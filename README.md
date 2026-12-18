@@ -9,7 +9,7 @@ inspections and review production history from a desktop app.
 
 ## How it works
 
-```
+```text
  camera / video ──► backend (Python)                       desktop app (Flutter)
                     ├─ YOLO model ─► tracker ─► line counter      │
                     ├─ SQLite history                             │
@@ -102,6 +102,12 @@ The app's backend address is set in **Settings** inside the app.
 Weights live in `backend/models/`. `model_n.pt` (YOLOv8n) is the default. The
 others (`model_s`, `model_m`, `model_2dn`, `withoutbg`) are alternatives you can
 select with `CERAFLAW_MODEL_PATH`. Class names are in `models/classes.txt`.
+
+## Documentation
+
+Full documentation (product, user stories, architecture, API, operations) is in
+[`docs/`](docs/README.md). Working with Claude Code? See
+[docs/claude-code.md](docs/claude-code.md).
 
 ## Development
 
