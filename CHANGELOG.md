@@ -6,26 +6,6 @@ All notable changes to CeraFlaw are recorded here. The format follows
 
 ## [Unreleased]
 
-### Added
-- Full documentation set in `docs/`: product vision, personas, user stories with
-  acceptance criteria, requirements, roadmap, architecture overview with diagrams,
-  tech stack, decision records, OpenAPI spec, database, model card, test strategy,
-  configuration, deployment, troubleshooting and release process.
-- `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CODEOWNERS` and a fuller contributing guide.
-- Docs CI: markdown lint, OpenAPI validation and link checking.
-- MIT `LICENSE`.
-- 2.0 product plan: recommendations for a mobile-first product, a better dataset,
-  UI redesign and new features, a 121-story backlog, new personas, and ADR 0009
-  (accepted hybrid mobile architecture).
-- Claude Code setup: `CLAUDE.md` files, shared settings, a format hook, project
-  skills and a reviewer agent.
-
-### Changed
-- Backend CI also checks `ruff format`.
-
-### Removed
-- Stale `backend/__pycache__` files that were still tracked.
-
 ## [1.0.0]
 
 ### Added
@@ -42,6 +22,26 @@ All notable changes to CeraFlaw are recorded here. The format follows
   Windows and Linux desktop apps.
 - CI for backend (ruff, pytest) and frontend (format, analyze, test) on `main` and
   `develop`; Dependabot; PR and issue templates.
+- Full documentation set in `docs/`: product vision, personas, user stories with
+  acceptance criteria, requirements, roadmap, architecture overview with diagrams,
+  tech stack, decision records, OpenAPI spec, database, model card, test strategy,
+  configuration, deployment, troubleshooting and release process.
+- `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CODEOWNERS` and a fuller contributing guide.
+- Docs CI: markdown lint, OpenAPI validation and link checking.
+- MIT `LICENSE`.
+- 2.0 product plan: recommendations for a mobile-first product, a better dataset,
+  UI redesign and new features, a 121-story backlog, new personas, and ADR 0009
+  (accepted hybrid mobile architecture).
+- Claude Code setup: `CLAUDE.md` files, shared settings, a format hook, project
+  skills and a reviewer agent.
+
+### Changed
+- The macOS app now needs macOS 12.0 or later (was 10.14): Flutter plugins come
+  from Swift Package Manager instead of CocoaPods.
+- CI runs from a single `CI` workflow that only runs the backend and frontend jobs
+  when their folders change. Its `CI passed` job is the required check for `main`
+  and `develop`.
+- Backend CI also checks `ruff format`.
 
 ### Fixed
 - Surface defects and line/cracks were only counted when an edge chip was in the
@@ -56,3 +56,4 @@ All notable changes to CeraFlaw are recorded here. The format follows
 ### Removed
 - Subprocess-based Flask server, standalone frame-extraction scripts, unused
   XAMPP/PHP database code and unused assets.
+- Stale `backend/__pycache__` files that were still tracked.
