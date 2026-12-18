@@ -5,5 +5,3 @@ line-length = 100
 select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["E501"]
 
-[lint.per-file-ignores]
-"ObjectCounting/ceraflaw.py" = ["F403", "F405", "B007"]  # TODO: removed in backend rewrite

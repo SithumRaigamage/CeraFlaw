@@ -4,7 +4,7 @@
 
 ## How was it tested?
 
-- [ ] Backend tests pass (`python -m pytest backend/test`)
+- [ ] Backend tests pass (`cd backend && python -m pytest`)
 - [ ] Frontend tests pass (`flutter test`)
 - [ ] Lint passes (`ruff check backend`, `flutter analyze`)
 

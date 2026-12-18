@@ -23,7 +23,7 @@ YOLO weights (`*.pt`) live in `backend/models/`. `model_n.pt` is the one the app
 # backend
 pip install -r backend/requirements.txt -r backend/requirements-dev.txt
 ruff check backend
-python -m pytest backend/test
+(cd backend && python -m pytest)
 
 # frontend
 cd frontend
