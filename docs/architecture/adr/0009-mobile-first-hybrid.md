@@ -32,4 +32,4 @@ Adopt a hybrid architecture:
 - Models must be exported and validated per platform for every release.
 - The REST API needs versioning (`/api/v2`) and authentication before phones use it over
   networks other than a trusted LAN.
-- Ultralytics AGPL-3.0 licensing must be resolved before app store distribution.
+- CeraFlaw code is MIT, but Ultralytics models are AGPL-3.0; this must be resolved (enterprise licence or another detector) before app store distribution.
