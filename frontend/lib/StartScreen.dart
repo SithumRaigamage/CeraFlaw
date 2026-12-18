@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'detectionScreen.dart';
+import 'DetectionScreen.dart';
 import 'package:http/http.dart' as http;
 
 class StartScreen extends StatefulWidget {
