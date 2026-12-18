@@ -104,6 +104,12 @@ Weights live in `backend/models/`. `model_n.pt` (YOLOv8n) is the default. The
 others (`model_s`, `model_m`, `model_2dn`, `withoutbg`) are alternatives you can
 select with `CERAFLAW_MODEL_PATH`. Class names are in `models/classes.txt`.
 
+## Documentation
+
+Full documentation (product, user stories, architecture, API, operations) is in
+[`docs/`](docs/README.md). Working with Claude Code? See
+[docs/claude-code.md](docs/claude-code.md).
+
 ## Development
 
 - Branching, commit style and local checks are in [CONTRIBUTING.md](CONTRIBUTING.md).
