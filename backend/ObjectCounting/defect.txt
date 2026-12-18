@@ -1,0 +1,3 @@
+edge-chipping
+surface-defect
+line/crack

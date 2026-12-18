@@ -1,5 +1,5 @@
 import sys
-from flask import Flask, request
+from flask import Flask, jsonify, request
 from flask_cors import CORS
 import subprocess
 import logging
@@ -8,7 +8,7 @@ app = Flask(__name__)
 CORS(app) # This will enable CORS for all routes
 
 # Configure logging (optional, adjust as needed)
-logging.basicConfig(filename='myapp.log', level=logging.DEBUG)
+logging.basicConfig(filename='ceraflaw.log', level=logging.DEBUG)
 
 # Define the base URL for the API
 API_BASE_URL = 'http://localhost:5000' # Adjust if using a different port
@@ -22,8 +22,7 @@ def run_script():
     try:
         if request.method == 'POST' and request.form.get('start'):
             if script_process is None or script_process.poll() is not None:
-                #script_process = subprocess.Popen(['python', 'backend/predict.py'])
-                script_process = subprocess.Popen([sys.executable, 'backend/predict.py'])
+                script_process = subprocess.Popen([sys.executable, 'backend/ObjectCounting/ceraflaw.py'])
                 logging.info('Script started successfully')
                 return 'Script started successfully', 200
             else:
@@ -47,6 +46,21 @@ def run_script():
     except Exception as e:
         logging.error(f'Error executing script: {e}')
         return f'Error executing script: {e}', 500
+
+# Variable to store the counts received from the script
+count_data = {}
+
+@app.route('/update_counts', methods=['POST'])
+def update_counts():
+    global count_data
+    data = request.json  # Assuming the counts will be sent in JSON format
+    count_data = data
+    return 'Counts updated successfully', 200
+
+@app.route('/get_counts', methods=['GET'])
+def get_counts():
+    global count_data
+    return jsonify(count_data), 200
 
 if __name__ == '__main__':
     port = 5000 # Change if necessary

@@ -1,11 +1,109 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-class DetectionScreen extends StatelessWidget {
+class DetectionScreen extends StatefulWidget {
   final String batchId;
   final String tileId;
 
-  const DetectionScreen({super.key, required this.batchId , required this.tileId});
+  const DetectionScreen({super.key, required this.batchId, required this.tileId});
+
+  @override
+  _DetectionScreenState createState() => _DetectionScreenState();
+}
+
+class _DetectionScreenState extends State<DetectionScreen> {
+  Map<String, dynamic>? countData;
+  late Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    fetchData(); // Fetch initial data
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      fetchData(); // Fetch data every 1 seconds
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel(); // Cancel the timer when the widget is disposed
+    super.dispose();
+  }
+
+  Future<void> fetchData() async {
+    try {
+      final response = await http.get(Uri.parse('http://localhost:5000/get_counts'));
+      if (response.statusCode == 200) {
+        setState(() {
+          countData = Map<String, dynamic>.from(json.decode(response.body));
+        });
+      } else {
+        print('Failed to fetch counts: ${response.statusCode}');
+      }
+    } catch (e) {
+      print('Error: $e');
+    }
+  }
+
+  Future<void> saveCountDataToJson(String batchIdForHistory, String tileIdForHistory) async {
+  try {
+    final directory = Directory.current;
+    final file = File('${directory.path}/production_history.json');
+
+    // Check if the file exists
+    if (await file.exists()) {
+      // Read existing data if the file exists
+      String existingData = await file.readAsString();
+
+      // Check if the existing data is a list
+      List<dynamic>? existingList;
+      try {
+        existingList = json.decode(existingData) as List<dynamic>;
+      } catch (e) {
+        print('Error: Existing data is not a valid JSON list: $e');
+        // Handle potential errors here (e.g., create a new file or log a warning)
+      }
+
+      // Create a new map with new data
+      Map<String, dynamic> newData = {
+        'batchId': batchIdForHistory,
+        'tileId': tileIdForHistory,
+        'edge_chipping_count': countData?['edge_chipping_count'],
+        'surface_defect_count': countData?['surface_defect_count'],
+        'line_crack_count': countData?['line_crack_count'],
+      };
+
+      // If existing list is valid, append new data
+      if (existingList != null) {
+        existingList.add(newData);
+        await file.writeAsString(json.encode(existingList));
+        print('Count data appended to existing list');
+      } else {
+        // If existing data is not a list, create a new list with the new data
+        List<dynamic> newList = [newData];
+        await file.writeAsString(json.encode(newList));
+        print('Count data saved to new file (as a list)');
+      }
+    } else {
+      // If the file doesn't exist, create a new list with the new data
+      List<dynamic> newList = [{
+        'batchId': batchIdForHistory,
+        'tileId': tileIdForHistory,
+        'edge_chipping_count': countData?['edge_chipping_count'],
+        'surface_defect_count': countData?['surface_defect_count'],
+        'line_crack_count': countData?['line_crack_count'],
+      }];
+      await file.writeAsString(json.encode(newList));
+      print('Count data saved to new file (as a list)');
+    }
+  } catch (e) {
+    print('Error saving count data to file: $e');
+  }
+}
+
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +114,7 @@ class DetectionScreen extends StatelessWidget {
       ),
       body: Center(
         child: SizedBox(
-          width: double.infinity, // Make the container take full width
+          width: double.infinity,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -25,68 +123,66 @@ class DetectionScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               ),
               const SizedBox(height: 10),
-
-              // Container holding Batch ID and Tile ID
               Container(
-                margin: const EdgeInsets.symmetric(horizontal: 490.0), // Add margin from left and right
-                padding: const EdgeInsets.all(10.0), // Add some padding within the container
+                margin: const EdgeInsets.symmetric(horizontal: 490.0),
+                padding: const EdgeInsets.all(10.0),
                 decoration: BoxDecoration(
-                  color: Colors.grey[200], // Light gray background for better visibility
-                  borderRadius: BorderRadius.circular(5.0), // Add some rounded corners
+                  color: Colors.grey[200],
+                  borderRadius: BorderRadius.circular(5.0),
                 ),
-                child: Column( // Use Row for horizontal alignment
+                child: Column(
                   children: [
                     Row(
                       mainAxisAlignment: MainAxisAlignment.start,
                       children: [
                         const Text('Batch ID:'),
-                        const SizedBox(width: 10.0), // Add some spacing between label and value
+                        const SizedBox(width: 10.0),
                         Flexible(
-                          child: Text(batchId),
+                          child: Text(widget.batchId),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10), // Add spacing between Batch ID and Tile ID
+                    const SizedBox(height: 10),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.start,
                       children: [
                         const Text('Tile ID:'),
-                        const SizedBox(width: 10.0), // Add some spacing between label and value
+                        const SizedBox(width: 10.0),
                         Flexible(
-                          child: Text(tileId), // Replace with the actual Tile ID
+                          child: Text(widget.tileId),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10), // Add spacing between Batch ID and Tile ID
-                    const Row(
+                    const SizedBox(height: 10),
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.start,
                       children: [
-                        Text('Edge chippings / Broken corners:'),
-                        SizedBox(width: 10.0), // Add some spacing between label and value
+                        const Text('Edge chippings:'),
+                        const SizedBox(width: 10.0),
                         Flexible(
-                          child: Text("N/A"), // Replace with the actual Tile ID
+                          child: Text(countData?['edge_chipping_count'].toString() ?? 'N/A'),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10), // Add spacing between Batch ID and Tile ID
-                    const Row(
+                    const SizedBox(height: 10),
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.start,
                       children: [
-                        Text('Surface Defects:'),
-                        SizedBox(width: 10.0), // Add some spacing between label and value
+                        const Text('Surface Defects:'),
+                        const SizedBox(width: 10.0),
                         Flexible(
-                          child: Text("N/A"), // Replace with the actual Tile ID
+                          child: Text(countData?['surface_defect_count'].toString() ?? 'N/A'),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10), // Add spacing between Batch ID and Tile ID
-                    const Row(
+                    const SizedBox(height: 10),
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.start,
                       children: [
-                        Text('Line / Crack:'),
-                        SizedBox(width: 10.0), // Add some spacing between label and value
+                        const Text('Line / Crack:'),
+                        const SizedBox(width: 10.0),
                         Flexible(
-                          child: Text("N/A"), // Replace with the actual Tile ID
+                          child: Text(countData?['line_crack_count'].toString() ?? 'N/A'),
                         ),
                       ],
                     ),
@@ -111,6 +207,7 @@ class DetectionScreen extends StatelessWidget {
                               );
                               if (response.statusCode == 200) {
                                 print('Python script terminated successfully');
+                                await saveCountDataToJson(widget.batchId,widget.tileId);
                               } else {
                                 print(
                                     'Failed to terminate Python script: ${response.statusCode}');
@@ -134,8 +231,7 @@ class DetectionScreen extends StatelessWidget {
                   );
                 },
                 style: ButtonStyle(
-                  backgroundColor:
-                      MaterialStateProperty.all<Color>(Colors.blue),
+                  backgroundColor: MaterialStateProperty.all<Color>(Colors.blue),
                 ),
                 child: const Text('Back to Main Menu', style: TextStyle(color: Colors.black)),
               ),

@@ -40,6 +40,7 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.2
+  intl: ^0.19.0
 
 dev_dependencies:
   flutter_test:
@@ -92,7 +93,6 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/custom-fonts/#from-packages
   assets:
-  - assets/ceraflaw_wallpaper.jpg
   - assets/logo.png 
   - assets/dark_icons/play-button-black.png
   - assets/dark_icons/manual-black.png
@@ -100,16 +100,9 @@ flutter:
   - assets/dark_icons/settings-black.png
   - assets/dark_icons/notes-black.png
   - assets/dark_icons/exit.png
-  - assets/ceramictile2.png
-  - assets/image_0.png
-  - assets/image_1.png
-  - assets/image_2.png
-  - assets/image_3.png
-  - assets/image_4.png
-  - assets/image_5.png
   - assets/marbletile.jpeg
-  - assets/icons/moon.png
-  - assets/icons/sun (1).png
+  - assets/white_icons/sun.png
+  - assets/dark_icons/moon.png
 
 
     
