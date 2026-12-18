@@ -10,7 +10,7 @@ inspections and review production history from a desktop app.
 
 ## How it works
 
-```
+```text
  camera / video ──► backend (Python)                       desktop app (Flutter)
                     ├─ YOLO model ─► tracker ─► line counter      │
                     ├─ SQLite history                             │

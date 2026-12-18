@@ -20,10 +20,12 @@ Breaking API or data changes bump MAJOR, new features bump MINOR, fixes bump PAT
 2. Run the [manual release checklist](../testing/strategy.md#manual-release-checklist).
 3. Open a PR from `develop` into `main` titled `Release vX.Y.Z`, and merge it.
 4. Tag `main`:
+
    ```bash
    git checkout main && git pull
    git tag vX.Y.Z && git push origin vX.Y.Z
    ```
+
 5. The `Release` workflow builds the macOS, Windows and Linux apps and a backend archive,
    and publishes a GitHub release with the changelog section as notes. Check the release
    page once it finishes and download one build to smoke test.

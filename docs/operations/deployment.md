@@ -18,6 +18,7 @@ and the desktop app. The backend can also run on a separate machine.
 1. Install Python 3.11+ and Git.
 2. Get the code: download the `CeraFlaw-vX.Y.Z-backend.tar.gz` release asset, or clone the repository.
 3. Install and run:
+
    ```bash
    cd backend
    python -m venv .venv
@@ -25,6 +26,7 @@ and the desktop app. The backend can also run on a separate machine.
    pip install -r requirements.txt
    python -m ceraflaw
    ```
+
 4. Download the desktop app for your OS from the GitHub release and open it. On macOS,
    the first launch of an unsigned app needs right-click, **Open**.
 5. Check the home screen shows **Backend connected**.
@@ -32,6 +34,7 @@ and the desktop app. The backend can also run on a separate machine.
 ### Start the backend automatically
 
 - **Linux (systemd)**: create `/etc/systemd/system/ceraflaw.service`:
+
   ```ini
   [Unit]
   Description=CeraFlaw backend
@@ -47,6 +50,7 @@ and the desktop app. The backend can also run on a separate machine.
   [Install]
   WantedBy=multi-user.target
   ```
+
   then `sudo systemctl enable --now ceraflaw`.
 - **macOS**: a LaunchAgent plist running the same command, or start it from a login script.
 - **Windows**: Task Scheduler "At log on" task running `.venv\Scripts\python.exe -m ceraflaw` in the backend folder.

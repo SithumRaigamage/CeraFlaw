@@ -1,0 +1,15 @@
+config:
+  default: true
+  MD013: false        # line length: prose is wrapped by editors
+  MD024:
+    siblings_only: true
+  MD033: false        # inline HTML (badges, <br/> in diagrams)
+  MD041: false        # first line heading: templates start with comments
+  MD036: false        # emphasis used as a label, e.g. **Status**
+  MD060: false        # table column style
+ignores:
+  - "frontend/build/**"
+  - "**/node_modules/**"
+  - ".dart_tool/**"
+  - "frontend/.dart_tool/**"
+  - "CHANGELOG.md"

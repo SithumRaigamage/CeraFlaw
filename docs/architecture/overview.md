@@ -76,7 +76,7 @@ sequenceDiagram
 
 ## Frontend structure
 
-```
+```text
 lib/main.dart               loads SettingsController, runs CeraFlawApp
 lib/src/app.dart            MaterialApp, light/dark theme, rebuilds the API client when the URL changes
 lib/src/app_scope.dart      InheritedWidget giving screens the API client, settings and notes
