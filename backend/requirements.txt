@@ -2,5 +2,5 @@ flask>=3.0,<4
 flask-cors>=4.0
 numpy>=1.26
 opencv-python>=4.9
-ultralytics>=8.2
+ultralytics>=8.4.239
 waitress>=3.0
