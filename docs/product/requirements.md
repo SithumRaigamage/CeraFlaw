@@ -43,3 +43,17 @@ requirement for 1.0; "should" marks a target for later releases.
 - Camera frames are resized to 1024x768 before detection; the counting line position is in that coordinate space.
 - One backend serves one camera and one inspection at a time.
 - Docker on macOS and Windows cannot access USB cameras.
+
+## Targets for 2.0
+
+These come from the [v2 recommendations](v2-recommendations.md) and are tracked as
+stories in the [2.0 backlog](backlog-v2.md).
+
+| ID | Requirement | Stories |
+|---|---|---|
+| NFR-20 | Model quality: mAP50 ≥ 0.80 and per-tile recall ≥ 0.95 on the frozen test set for the main classes. | CF-1402, CF-1408, CF-1502, CF-1503 |
+| NFR-21 | Mobile: iOS 16+ and Android 10+; on-device inference at 15 fps or more on a mid-range 2024 phone. | CF-1101, CF-1201 |
+| NFR-22 | Offline: phones and stations keep working without network and sync within 1 minute of reconnecting. | CF-1107, CF-1305 |
+| NFR-23 | Security: authenticated, encrypted API (`/api/v2`), server-side role checks, audit log. | CF-1301, CF-1302, CF-2004, CF-2201, CF-2202 |
+| NFR-24 | Alerts reach subscribed users within 10 seconds. | CF-1901 |
+| NFR-25 | Localisation: English, Sinhala and Tamil. | CF-2401 |

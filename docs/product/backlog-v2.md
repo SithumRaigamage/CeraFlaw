@@ -1,0 +1,1195 @@
+# Backlog for CeraFlaw 2.0
+
+New user stories for the next stage of the product: a mobile-first app, a much better dataset and model, a redesigned UI and the features that turn CeraFlaw into a complete product. The reasoning and the phased plan are in [v2 recommendations](v2-recommendations.md).
+
+This backlog has **121 stories** in 14 epics (Must 52, Should 44, Could 25). It continues the numbering of [user stories](user-stories.md), which holds the 1.x stories (epics 1 to 10). All stories here start as **To do**. When a story is built, move it into `user-stories.md` with its status, or update its status here.
+
+Personas are described in [personas](personas.md). Format and conventions follow the `write-user-story` skill.
+
+## Epics
+
+| Epic | Goal | Stories |
+|---|---|---|
+| [11. Mobile app foundation](#epic-11-mobile-app-foundation) | Make the phone and tablet the primary way to use CeraFlaw, from one Flutter codebase. | 10 |
+| [12. On-device inspection with the phone camera](#epic-12-on-device-inspection-with-the-phone-camera) | Let a phone inspect tiles by itself, offline, for spot checks, warehouse and returns. | 9 |
+| [13. Accounts, roles and cloud sync](#epic-13-accounts-roles-and-cloud-sync) | Give every user an identity and keep data safe and in sync across devices and sites. | 9 |
+| [14. Dataset collection and labelling](#epic-14-dataset-collection-and-labelling) | Build a large, well-labelled, versioned dataset that keeps growing from real use. | 12 |
+| [15. Model training, evaluation and MLOps](#epic-15-model-training-evaluation-and-mlops) | Train, compare, approve and ship models safely and repeatably. | 10 |
+| [16. Detection quality and tile-level results](#epic-16-detection-quality-and-tile-level-results) | Turn raw detections into reliable per-tile verdicts and measurements. | 9 |
+| [17. UI and UX redesign](#epic-17-ui-and-ux-redesign) | A modern, consistent, factory-friendly interface that is easy to learn. | 11 |
+| [18. Reporting and analytics](#epic-18-reporting-and-analytics) | Turn inspection data into decisions. | 9 |
+| [19. Alerts and notifications](#epic-19-alerts-and-notifications) | Tell the right people about problems in time to act. | 7 |
+| [20. Integrations](#epic-20-integrations) | Fit CeraFlaw into the factory's existing systems. | 6 |
+| [21. Multi-line operations and fleet management](#epic-21-multi-line-operations-and-fleet-management) | Run many stations across lines and plants with little effort. | 6 |
+| [22. Security, privacy and compliance](#epic-22-security-privacy-and-compliance) | Protect data and meet the expectations of industrial customers. | 7 |
+| [23. Reliability, observability and performance](#epic-23-reliability-observability-and-performance) | Keep the system fast, healthy and easy to diagnose. | 8 |
+| [24. Localisation, help and support](#epic-24-localisation-help-and-support) | Make CeraFlaw usable by every operator and easy to get help with. | 8 |
+
+## Summary
+
+| ID | Story | Persona | Priority |
+|---|---|---|---|
+| CF-1101 | Install CeraFlaw on iOS and Android | Field inspector | Must |
+| CF-1102 | Phone-first navigation | Inspector | Must |
+| CF-1103 | Adaptive layouts for tablet, desktop and web | Supervisor | Must |
+| CF-1104 | Find line stations on the local network | Inspector | Must |
+| CF-1105 | Control a line station from my phone | Inspector | Must |
+| CF-1106 | Smooth live view on mobile | Inspector | Should |
+| CF-1107 | Work offline and sync later | Field inspector | Must |
+| CF-1108 | Keep the screen awake during inspections | Inspector | Should |
+| CF-1109 | Dark, light and high-contrast themes on mobile | Inspector | Could |
+| CF-1110 | Haptic and sound feedback | Inspector | Could |
+| CF-1201 | Run the defect model on the phone | Field inspector | Must |
+| CF-1202 | Inspect a single tile with a photo | Field inspector | Must |
+| CF-1203 | Scan a batch tile by tile | Field inspector | Must |
+| CF-1204 | Import photos from the gallery | Supervisor | Should |
+| CF-1205 | Torch and capture guidance | Field inspector | Should |
+| CF-1206 | Measure defect size | Supervisor | Could |
+| CF-1207 | Manual correction on the phone | Field inspector | Must |
+| CF-1208 | Choose model quality vs speed | Field inspector | Could |
+| CF-1209 | Barcode or QR batch lookup | Field inspector | Should |
+| CF-1301 | Sign in | Inspector | Must |
+| CF-1302 | Roles and permissions | Admin | Must |
+| CF-1303 | Organisation, plants and lines | Admin | Must |
+| CF-1304 | Invite and manage users | Admin | Must |
+| CF-1305 | Cloud sync of inspections | Supervisor | Must |
+| CF-1306 | Cloud storage for defect images | Supervisor | Should |
+| CF-1307 | On-premise deployment option | Plant manager | Should |
+| CF-1308 | Sign in to a station with my phone | Inspector | Could |
+| CF-1309 | Profile and preferences | Inspector | Could |
+| CF-1401 | Dataset card for the current data | ML engineer | Must |
+| CF-1402 | Defect taxonomy and labelling guide | ML engineer | Must |
+| CF-1403 | Capture training images from stations | ML engineer | Must |
+| CF-1404 | Flag misses and false alarms from the app | Inspector | Must |
+| CF-1405 | Labelling tool integration | Annotator | Must |
+| CF-1406 | Review and agreement checks | ML engineer | Should |
+| CF-1407 | Versioned datasets | ML engineer | Must |
+| CF-1408 | Frozen test set | ML engineer | Must |
+| CF-1409 | Defect-free negatives | ML engineer | Should |
+| CF-1410 | Active learning queue | ML engineer | Should |
+| CF-1411 | Augmentation and synthetic defects | ML engineer | Could |
+| CF-1412 | Privacy filter for captured images | Plant manager | Should |
+| CF-1501 | Reproducible training pipeline | ML engineer | Must |
+| CF-1502 | Evaluate against the frozen test set | ML engineer | Must |
+| CF-1503 | Per-tile recall on recorded line video | ML engineer | Must |
+| CF-1504 | Try current YOLO families | ML engineer | Should |
+| CF-1505 | Model registry | ML engineer | Must |
+| CF-1506 | Approval gate before release | Plant manager | Must |
+| CF-1507 | Over-the-air model updates | Maintainer | Should |
+| CF-1508 | Export for mobile | ML engineer | Must |
+| CF-1509 | Shadow and A/B testing | ML engineer | Could |
+| CF-1510 | Drift monitoring | ML engineer | Could |
+| CF-1601 | Detect and count tiles | Supervisor | Must |
+| CF-1602 | Per-tile pass/fail verdict | Supervisor | Must |
+| CF-1603 | Tile grading | Plant manager | Should |
+| CF-1604 | Stronger tracker | ML engineer | Must |
+| CF-1605 | Guided station calibration | Maintainer | Should |
+| CF-1606 | Per-product confidence thresholds | ML engineer | Should |
+| CF-1607 | Motion gating | Maintainer | Should |
+| CF-1608 | GPU and accelerator support | Maintainer | Could |
+| CF-1609 | Multiple cameras per tile | Plant manager | Could |
+| CF-1701 | Design system | Inspector | Must |
+| CF-1702 | Home dashboard | Supervisor | Must |
+| CF-1703 | Glanceable live inspection screen | Inspector | Must |
+| CF-1704 | Tap a defect to inspect it | Inspector | Should |
+| CF-1705 | Colour-blind-safe defect colours | Inspector | Should |
+| CF-1706 | Large touch targets for gloves | Inspector | Should |
+| CF-1707 | Onboarding tour | Inspector | Should |
+| CF-1708 | Accessibility | Inspector | Should |
+| CF-1709 | Empty, loading and error states | Inspector | Must |
+| CF-1710 | Search everywhere | Supervisor | Could |
+| CF-1711 | App branding refresh | Plant manager | Could |
+| CF-1801 | Defect trend charts | Supervisor | Must |
+| CF-1802 | Defect Pareto | Plant manager | Should |
+| CF-1803 | Shift report | Supervisor | Should |
+| CF-1804 | Batch report PDF | Supervisor | Must |
+| CF-1805 | CSV and Excel export | Supervisor | Must |
+| CF-1806 | Scheduled email reports | Plant manager | Could |
+| CF-1807 | Compare lines and products | Plant manager | Should |
+| CF-1808 | Correlate with production parameters | Plant manager | Could |
+| CF-1809 | Web dashboard | Plant manager | Should |
+| CF-1901 | Push notifications | Supervisor | Must |
+| CF-1902 | Defect rate threshold alerts | Supervisor | Must |
+| CF-1903 | Defect type spike alerts | Supervisor | Should |
+| CF-1904 | Station health alerts | Maintainer | Must |
+| CF-1905 | Alert inbox and acknowledgement | Supervisor | Should |
+| CF-1906 | Quiet hours and preferences | Supervisor | Could |
+| CF-1907 | Line stack-light output | Plant manager | Could |
+| CF-2001 | Reject signal to the line | Plant manager | Should |
+| CF-2002 | Import batches from MES/ERP | Supervisor | Should |
+| CF-2003 | Webhooks | Maintainer | Should |
+| CF-2004 | Versioned public API | Maintainer | Must |
+| CF-2005 | Spreadsheet and BI connectors | Plant manager | Could |
+| CF-2006 | Customer quality portal links | Supervisor | Could |
+| CF-2101 | Station registry and status | Maintainer | Must |
+| CF-2102 | Remote station configuration | Maintainer | Should |
+| CF-2103 | Multiple cameras per backend | Maintainer | Should |
+| CF-2104 | Station software updates | Maintainer | Could |
+| CF-2105 | Backend packaged as a service | Maintainer | Must |
+| CF-2106 | Line and shift configuration | Admin | Should |
+| CF-2201 | Encrypted connections | Admin | Must |
+| CF-2202 | Audit log | Admin | Must |
+| CF-2203 | Data retention policies | Admin | Should |
+| CF-2204 | Soft delete and restore | Supervisor | Should |
+| CF-2205 | Secure model files | Maintainer | Should |
+| CF-2206 | Dependency and secret scanning | Maintainer | Must |
+| CF-2207 | GDPR-ready data handling | Admin | Could |
+| CF-2301 | Structured logs and log viewer | Maintainer | Should |
+| CF-2302 | Metrics endpoint | Maintainer | Should |
+| CF-2303 | Crash reporting | Maintainer | Must |
+| CF-2304 | Resilient inspections | Inspector | Must |
+| CF-2305 | Database migrations | Maintainer | Must |
+| CF-2306 | Performance budget in CI | ML engineer | Could |
+| CF-2307 | End-to-end tests | Maintainer | Should |
+| CF-2308 | Backup and restore | Admin | Must |
+| CF-2401 | Sinhala and Tamil translations | Inspector | Must |
+| CF-2402 | More languages | Plant manager | Could |
+| CF-2403 | Local units and formats | Supervisor | Should |
+| CF-2404 | Searchable in-app help | Inspector | Should |
+| CF-2405 | Contextual help | Inspector | Could |
+| CF-2406 | Send feedback and support requests | Inspector | Should |
+| CF-2407 | Release notes in the app | Inspector | Could |
+| CF-2408 | Training mode | Supervisor | Should |
+
+---
+
+## Epic 11: Mobile app foundation
+
+Make the phone and tablet the primary way to use CeraFlaw, from one Flutter codebase.
+
+### CF-1101 Install CeraFlaw on iOS and Android
+
+**As a** Field inspector, **I want** to install CeraFlaw from the App Store and Google Play, **so that** I can use it on the phone I already carry.
+
+*Priority:* Must · *Status:* To do
+
+- Given a supported phone (iOS 16+, Android 10+), when I install from the store, then the app opens to onboarding.
+- The release pipeline builds signed iOS and Android packages from the same tag as desktop.
+
+### CF-1102 Phone-first navigation
+
+**As an** Inspector, **I want** a bottom navigation bar with Home, Inspect, History, Alerts and More, **so that** I reach every main task with one thumb.
+
+*Priority:* Must · *Status:* To do
+
+- Given a phone-width screen, then the bottom bar shows five destinations and the current one is highlighted.
+- Back navigation follows platform conventions (swipe on iOS, system back on Android).
+
+### CF-1103 Adaptive layouts for tablet, desktop and web
+
+**As a** Supervisor, **I want** the same app to use the extra space on tablets and desktops, **so that** dashboards and tables are readable on big screens.
+
+*Priority:* Must · *Status:* To do
+
+- Given a width over 840 px, then navigation becomes a side rail and lists show detail panes side by side.
+- Widget tests cover phone, tablet and desktop breakpoints.
+
+### CF-1104 Find line stations on the local network
+
+**As an** Inspector, **I want** the app to discover CeraFlaw stations on the Wi-Fi automatically, **so that** I don't type IP addresses.
+
+*Priority:* Must · *Status:* To do
+
+- Given a station advertises itself over mDNS, when I open Stations, then it appears with name, line and status within 5 seconds.
+- I can still add a station by URL or by scanning a QR code shown on the station.
+
+### CF-1105 Control a line station from my phone
+
+**As an** Inspector, **I want** to start, monitor and finish line inspections from my phone, **so that** I can move around the line instead of standing at the PC.
+
+*Priority:* Must · *Status:* To do
+
+- Given I am connected to a station, when I start an inspection from the phone, then the desktop app and other phones show it as running.
+- Only one inspection runs per station; a second start shows who started the current one.
+
+### CF-1106 Smooth live view on mobile
+
+**As an** Inspector, **I want** a smooth live feed on my phone, **so that** I can see defects as they cross the line.
+
+*Priority:* Should · *Status:* To do
+
+- Given good Wi-Fi, then the live view shows at least 10 fps using the MJPEG or WebRTC stream instead of polling.
+- On a weak connection the app lowers quality instead of freezing and shows a connection indicator.
+
+### CF-1107 Work offline and sync later
+
+**As a** Field inspector, **I want** to keep working when there is no signal, **so that** inspections in warehouses and yards are never lost.
+
+*Priority:* Must · *Status:* To do
+
+- Given no network, when I complete an inspection, then it is saved on the device and marked Pending sync.
+- When the network returns, pending items upload automatically and the badge clears; conflicts are shown, not overwritten.
+
+### CF-1108 Keep the screen awake during inspections
+
+**As an** Inspector, **I want** the screen to stay on while an inspection runs, **so that** I don't have to unlock the phone to check counts.
+
+*Priority:* Should · *Status:* To do
+
+- Given an inspection is running on screen, then the device does not sleep; when I leave the screen, normal sleep resumes.
+
+### CF-1109 Dark, light and high-contrast themes on mobile
+
+**As an** Inspector, **I want** a high-contrast theme for bright factory floors, **so that** I can read the screen in glare.
+
+*Priority:* Could · *Status:* To do
+
+- Given I choose High contrast in Settings, then all screens meet WCAG AAA contrast for text.
+
+### CF-1110 Haptic and sound feedback
+
+**As an** Inspector, **I want** a vibration or sound when a defect is counted or an action completes, **so that** I notice events without looking.
+
+*Priority:* Could · *Status:* To do
+
+- Given haptics are on, when a defect is counted, then the phone gives a short vibration; this can be turned off.
+
+## Epic 12: On-device inspection with the phone camera
+
+Let a phone inspect tiles by itself, offline, for spot checks, warehouse and returns.
+
+### CF-1201 Run the defect model on the phone
+
+**As a** Field inspector, **I want** the app to detect defects with my phone camera without a server, **so that** I can inspect anywhere.
+
+*Priority:* Must · *Status:* To do
+
+- Given the model is installed, when I point the camera at a tile, then boxes appear in real time at 15 fps or more on a mid-range 2024 phone.
+- The model is exported to Core ML (iOS) and LiteRT/TFLite (Android) from the same weights as the station model.
+
+### CF-1202 Inspect a single tile with a photo
+
+**As a** Field inspector, **I want** to take one photo of a tile and get a verdict, **so that** spot checks are fast and repeatable.
+
+*Priority:* Must · *Status:* To do
+
+- When I capture a photo, then the app shows detected defects, a pass/fail verdict and lets me save it to a batch.
+- A framing guide helps me fill the frame with one tile.
+
+### CF-1203 Scan a batch tile by tile
+
+**As a** Field inspector, **I want** to scan tiles one after another in a batch session, **so that** I can inspect a pallet sample and get a defect rate.
+
+*Priority:* Must · *Status:* To do
+
+- Given a batch session, each captured tile is numbered and the running defect rate is shown.
+- When I finish, the batch is saved with all tile images and verdicts.
+
+### CF-1204 Import photos from the gallery
+
+**As a** Supervisor, **I want** to run detection on photos I already have, **so that** I can check images sent by customers or colleagues.
+
+*Priority:* Should · *Status:* To do
+
+- When I pick images from the gallery, then each is analysed and can be saved to a batch or a complaint.
+
+### CF-1205 Torch and capture guidance
+
+**As a** Field inspector, **I want** the app to warn me about blur, glare and low light, **so that** photos are good enough for reliable detection.
+
+*Priority:* Should · *Status:* To do
+
+- Given the image is blurred or too dark, then capture is blocked with a hint (hold steady, turn on torch, change angle).
+
+### CF-1206 Measure defect size
+
+**As a** Supervisor, **I want** defect sizes in millimetres, **so that** I can judge severity against our quality standard.
+
+*Priority:* Could · *Status:* To do
+
+- Given the tile size is known, then each defect shows approximate length and area in mm, with the estimation method explained.
+
+### CF-1207 Manual correction on the phone
+
+**As a** Field inspector, **I want** to add a missed defect or delete a false one, **so that** the record is correct and the model can learn from it.
+
+*Priority:* Must · *Status:* To do
+
+- When I draw a box and choose a class, then it is saved as a human label; deleted detections are kept as rejected for training.
+
+### CF-1208 Choose model quality vs speed
+
+**As a** Field inspector, **I want** to choose a fast or an accurate model, **so that** older phones still work.
+
+*Priority:* Could · *Status:* To do
+
+- Given several on-device models, then Settings shows each with size and expected speed, and the app suggests one for my device.
+
+### CF-1209 Barcode or QR batch lookup
+
+**As a** Field inspector, **I want** to scan the batch label on a pallet, **so that** the inspection is linked to the right batch without typing.
+
+*Priority:* Should · *Status:* To do
+
+- When I scan a barcode or QR code, then the batch ID is filled and matching batch details (if known) are shown.
+
+## Epic 13: Accounts, roles and cloud sync
+
+Give every user an identity and keep data safe and in sync across devices and sites.
+
+### CF-1301 Sign in
+
+**As an** Inspector, **I want** to sign in with my work email or company SSO, **so that** my inspections are attributed to me.
+
+*Priority:* Must · *Status:* To do
+
+- Given valid credentials, then I am signed in and stay signed in for 30 days unless an admin revokes it.
+- Password reset by email works; SSO via Google Workspace or Microsoft Entra is supported.
+
+### CF-1302 Roles and permissions
+
+**As an** Admin, **I want** to give people roles (Inspector, Supervisor, Manager, ML engineer, Admin), **so that** people only see and do what they should.
+
+*Priority:* Must · *Status:* To do
+
+- Given an Inspector role, then the user can run inspections and see their site's history but cannot delete history or change settings.
+- Permissions are enforced by the server, not only hidden in the UI.
+
+### CF-1303 Organisation, plants and lines
+
+**As an** Admin, **I want** to set up my company, plants, lines and stations, **so that** data is organised the way the factory is.
+
+*Priority:* Must · *Status:* To do
+
+- When I create a plant and lines, then stations and inspections are assigned to them and filters use them everywhere.
+
+### CF-1304 Invite and manage users
+
+**As an** Admin, **I want** to invite users by email and deactivate leavers, **so that** access stays under control.
+
+*Priority:* Must · *Status:* To do
+
+- When I invite someone, then they get an email link that creates their account with the chosen role.
+- Deactivated users can no longer sign in, but their past records remain.
+
+### CF-1305 Cloud sync of inspections
+
+**As a** Supervisor, **I want** inspections from every station and phone to appear in one place, **so that** I see the whole plant without visiting each PC.
+
+*Priority:* Must · *Status:* To do
+
+- Given a station or phone is online, then completed inspections appear in the cloud within 1 minute.
+- Each record keeps its origin device, station and user.
+
+### CF-1306 Cloud storage for defect images
+
+**As a** Supervisor, **I want** defect images stored with inspections, **so that** I can review evidence later from any device.
+
+*Priority:* Should · *Status:* To do
+
+- Given images are captured, then they upload in the background over Wi-Fi by default, with a setting to allow mobile data.
+
+### CF-1307 On-premise deployment option
+
+**As a** Plant manager, **I want** to run the CeraFlaw server inside our network, **so that** production data never leaves the plant.
+
+*Priority:* Should · *Status:* To do
+
+- Given the Docker Compose bundle, then the full server (API, database, storage) runs on a local machine with the same features as the cloud.
+
+### CF-1308 Sign in to a station with my phone
+
+**As an** Inspector, **I want** to unlock a station by scanning a code with my signed-in phone, **so that** shared PCs don't need passwords typed on them.
+
+*Priority:* Could · *Status:* To do
+
+- When I scan the station's QR code, then the station shows me as the operator for the next inspection.
+
+### CF-1309 Profile and preferences
+
+**As an** Inspector, **I want** to set my name, language, theme and notification preferences once, **so that** they follow me to any device.
+
+*Priority:* Could · *Status:* To do
+
+- When I change a preference on one device, then it applies on my other devices after sync.
+
+## Epic 14: Dataset collection and labelling
+
+Build a large, well-labelled, versioned dataset that keeps growing from real use.
+
+### CF-1401 Dataset card for the current data
+
+**As a** ML engineer, **I want** a documented record of the existing training data, **so that** we know what the current models learned from.
+
+*Priority:* Must · *Status:* To do
+
+- Then `docs/ml/dataset-card.md` lists source, licence, image count, instances per class, resolution and splits for each existing model.
+
+### CF-1402 Defect taxonomy and labelling guide
+
+**As a** ML engineer, **I want** an agreed list of defect classes with definitions and examples, **so that** everyone labels the same way.
+
+*Priority:* Must · *Status:* To do
+
+- Then a labelling guide shows each class with a definition, 3+ positive and negative examples, box rules and a severity scale.
+- QC staff sign off the taxonomy before relabelling starts.
+
+### CF-1403 Capture training images from stations
+
+**As a** ML engineer, **I want** stations to save sampled frames for training, **so that** the dataset matches real line conditions.
+
+*Priority:* Must · *Status:* To do
+
+- Given capture mode is on, then the station saves 1 in N frames plus every frame with a low-confidence detection, tagged with station, tile size and time.
+
+### CF-1404 Flag misses and false alarms from the app
+
+**As an** Inspector, **I want** to tap Report wrong result on a detection or a tile, **so that** the model gets better at our tiles.
+
+*Priority:* Must · *Status:* To do
+
+- When I report a result, then the image and my correction go to the labelling queue with my note.
+- I see a count of reports that were used in training.
+
+### CF-1405 Labelling tool integration
+
+**As an** Annotator, **I want** images in the queue to open in our labelling tool (Label Studio or CVAT), **so that** labelling is fast and consistent.
+
+*Priority:* Must · *Status:* To do
+
+- Then new queue items sync to the labelling project, and finished labels sync back in YOLO format with the reviewer recorded.
+
+### CF-1406 Review and agreement checks
+
+**As a** ML engineer, **I want** a second person to review a sample of labels, **so that** label quality is measured.
+
+*Priority:* Should · *Status:* To do
+
+- Given 10% of labels are double-labelled, then a report shows agreement per class and flags annotators below the threshold.
+
+### CF-1407 Versioned datasets
+
+**As a** ML engineer, **I want** every dataset snapshot to have a version, **so that** any model can be traced to exactly the data it used.
+
+*Priority:* Must · *Status:* To do
+
+- Then each training run records the dataset version (for example with DVC), and a dataset can be restored by version.
+
+### CF-1408 Frozen test set
+
+**As a** ML engineer, **I want** a test set that is never used for training, **so that** model comparisons are fair.
+
+*Priority:* Must · *Status:* To do
+
+- Then the test set is stored separately, covers every tile family and class, and the training pipeline refuses to train on it.
+
+### CF-1409 Defect-free negatives
+
+**As a** ML engineer, **I want** plenty of clean tile images in the dataset, **so that** false alarms on patterned glazes drop.
+
+*Priority:* Should · *Status:* To do
+
+- Then at least 30% of training images contain no defects, across all tile designs in production.
+
+### CF-1410 Active learning queue
+
+**As a** ML engineer, **I want** the most useful unlabelled images to be labelled first, **so that** labelling time has the biggest effect.
+
+*Priority:* Should · *Status:* To do
+
+- Then the queue is sorted by model uncertainty and class rarity, and shows expected impact per batch of labels.
+
+### CF-1411 Augmentation and synthetic defects
+
+**As a** ML engineer, **I want** augmentations and synthetic defects for rare classes, **so that** rare defects are detected reliably.
+
+*Priority:* Could · *Status:* To do
+
+- Then the training config includes lighting, blur, glare and copy-paste augmentation, and rare classes reach at least 500 instances including synthetic ones, reported separately.
+
+### CF-1412 Privacy filter for captured images
+
+**As a** Plant manager, **I want** faces and people blurred in captured training images, **so that** we respect staff privacy.
+
+*Priority:* Should · *Status:* To do
+
+- Given a person is detected in a captured frame, then the region is blurred before storage, or the frame is discarded.
+
+## Epic 15: Model training, evaluation and MLOps
+
+Train, compare, approve and ship models safely and repeatably.
+
+### CF-1501 Reproducible training pipeline
+
+**As a** ML engineer, **I want** a script or workflow that trains a model from a dataset version, **so that** anyone can reproduce a model.
+
+*Priority:* Must · *Status:* To do
+
+- Given a dataset version and config, when I run the pipeline, then it trains, evaluates and saves weights, metrics and the config used.
+
+### CF-1502 Evaluate against the frozen test set
+
+**As a** ML engineer, **I want** every model evaluated on the same test set with per-class metrics, **so that** I know if a model is actually better.
+
+*Priority:* Must · *Status:* To do
+
+- Then the evaluation report shows precision, recall, mAP50, mAP50-95 per class, confusion matrix and example failures.
+
+### CF-1503 Per-tile recall on recorded line video
+
+**As a** ML engineer, **I want** models tested on recorded line video with known defect counts, **so that** we measure what operators care about.
+
+*Priority:* Must · *Status:* To do
+
+- Given labelled reference videos, then the pipeline reports per-tile recall, false alarms per 100 tiles, and count error per batch.
+
+### CF-1504 Try current YOLO families
+
+**As a** ML engineer, **I want** to benchmark YOLO11 and YOLO26 against our YOLOv8 models, **so that** we use the best accuracy for our speed budget.
+
+*Priority:* Should · *Status:* To do
+
+- Then a benchmark table compares accuracy and speed on desktop CPU, GPU and phones for each family and size.
+
+### CF-1505 Model registry
+
+**As a** ML engineer, **I want** a registry of model versions with metrics and status, **so that** we always know which model runs where.
+
+*Priority:* Must · *Status:* To do
+
+- Then each model has a version, dataset version, metrics, model card and status (candidate, approved, retired), and stations report which version they run.
+
+### CF-1506 Approval gate before release
+
+**As a** Plant manager, **I want** new models to need approval before they reach the line, **so that** quality doesn't drop by accident.
+
+*Priority:* Must · *Status:* To do
+
+- Given a candidate is worse than the current model on any main class by more than 2 points, then it cannot be approved without a written override.
+
+### CF-1507 Over-the-air model updates
+
+**As a** Maintainer, **I want** approved models to roll out to stations and phones automatically, **so that** no one copies files by hand.
+
+*Priority:* Should · *Status:* To do
+
+- When a model is approved for a line, then its stations download it, verify the checksum and switch at the next inspection start.
+- Rollback to the previous model is one click.
+
+### CF-1508 Export for mobile
+
+**As a** ML engineer, **I want** each approved model exported to Core ML and LiteRT automatically, **so that** phones always run the same model version as stations.
+
+*Priority:* Must · *Status:* To do
+
+- Then the pipeline exports, runs a parity check (mAP difference < 1 point) and publishes the mobile files with the release.
+
+### CF-1509 Shadow and A/B testing
+
+**As a** ML engineer, **I want** to run a candidate model in shadow mode on a station, **so that** I see how it performs on live data without affecting counts.
+
+*Priority:* Could · *Status:* To do
+
+- Given shadow mode, then both models run, only the approved one affects counts, and a comparison report is produced.
+
+### CF-1510 Drift monitoring
+
+**As a** ML engineer, **I want** alerts when live data looks different from training data, **so that** we retrain before accuracy drops.
+
+*Priority:* Could · *Status:* To do
+
+- Then the system tracks confidence distributions and image statistics per station and alerts when they shift beyond a threshold.
+
+## Epic 16: Detection quality and tile-level results
+
+Turn raw detections into reliable per-tile verdicts and measurements.
+
+### CF-1601 Detect and count tiles
+
+**As a** Supervisor, **I want** the system to count tiles passing the camera, **so that** I know how many were inspected.
+
+*Priority:* Must · *Status:* To do
+
+- Then each tile gets an ID as it crosses the line, and the inspection shows tiles inspected live and in history.
+
+### CF-1602 Per-tile pass/fail verdict
+
+**As a** Supervisor, **I want** every tile marked pass or fail, **so that** I get a defect rate per batch, not just defect counts.
+
+*Priority:* Must · *Status:* To do
+
+- Given a tile has any defect above the severity threshold, then it is marked fail; the batch shows defect rate as failed/inspected.
+
+### CF-1603 Tile grading
+
+**As a** Plant manager, **I want** tiles graded (for example Premium, Standard, Reject) by rules, **so that** results match how we sort and sell tiles.
+
+*Priority:* Should · *Status:* To do
+
+- Given grading rules per product (defect types, counts, sizes), then each tile gets a grade and the batch shows the grade mix.
+
+### CF-1604 Stronger tracker
+
+**As a** ML engineer, **I want** ByteTrack or BoT-SORT instead of the centroid tracker, **so that** fast conveyors don't cause double counts or misses.
+
+*Priority:* Must · *Status:* To do
+
+- Then double counts on the reference videos drop by at least 50% versus the centroid tracker, verified by a test.
+
+### CF-1605 Guided station calibration
+
+**As a** Maintainer, **I want** a setup wizard for camera position, counting line and scale, **so that** every station is configured correctly.
+
+*Priority:* Should · *Status:* To do
+
+- When I run calibration, then the wizard checks focus, exposure and tile fill, lets me drag the counting line, and measures pixels-per-mm with a reference tile.
+
+### CF-1606 Per-product confidence thresholds
+
+**As a** ML engineer, **I want** confidence thresholds per class and per product, **so that** patterned tiles don't flood us with false alarms.
+
+*Priority:* Should · *Status:* To do
+
+- Then thresholds can be set per class and product, and the active values are stored with each inspection.
+
+### CF-1607 Motion gating
+
+**As a** Maintainer, **I want** inference to pause when the conveyor stops, **so that** CPU and power use drop when the line is idle.
+
+*Priority:* Should · *Status:* To do
+
+- Given no motion for 2 seconds, then inference pauses and resumes within one frame of motion (uses the existing `detect_motion`).
+
+### CF-1608 GPU and accelerator support
+
+**As a** Maintainer, **I want** the station to use an NVIDIA GPU, Apple Neural Engine or Intel NPU when present, **so that** larger, more accurate models run in real time.
+
+*Priority:* Could · *Status:* To do
+
+- Then the backend picks the best available device and reports it in `/api/health`; a setting can force CPU.
+
+### CF-1609 Multiple cameras per tile
+
+**As a** Plant manager, **I want** two or more cameras (for example top and edge views) to inspect each tile, **so that** edge chips on all sides are caught.
+
+*Priority:* Could · *Status:* To do
+
+- Given cameras are synchronised by tile ID, then defects from all views are merged into one tile verdict.
+
+## Epic 17: UI and UX redesign
+
+A modern, consistent, factory-friendly interface that is easy to learn.
+
+### CF-1701 Design system
+
+**As an** Inspector, **I want** a consistent look across every screen and platform, **so that** the app feels professional and predictable.
+
+*Priority:* Must · *Status:* To do
+
+- Then a documented design system defines colours, type scale, spacing, components and icons, implemented as a Flutter theme and component library.
+
+### CF-1702 Home dashboard
+
+**As a** Supervisor, **I want** a home screen with today's inspections, defect rate and alerts, **so that** I see what matters as soon as I open the app.
+
+*Priority:* Must · *Status:* To do
+
+- Then Home shows today's tiles inspected, defect rate, top defect type, running inspections and unread alerts, each tappable.
+
+### CF-1703 Glanceable live inspection screen
+
+**As an** Inspector, **I want** big, clear numbers and a colour status on the live screen, **so that** I can read it from a few metres away.
+
+*Priority:* Must · *Status:* To do
+
+- Then defect rate and last verdict use at least 48 pt text, status colour changes at thresholds, and the layout works in portrait and landscape.
+
+### CF-1704 Tap a defect to inspect it
+
+**As an** Inspector, **I want** to tap a counted defect and see its crop, class and confidence, **so that** I can check whether it's real.
+
+*Priority:* Should · *Status:* To do
+
+- When I tap a defect in the live list or image, then a detail sheet shows the crop, class, confidence, time and Report wrong result.
+
+### CF-1705 Colour-blind-safe defect colours
+
+**As an** Inspector, **I want** defect classes shown with colours and shapes that work for colour-blind users, **so that** everyone can tell them apart.
+
+*Priority:* Should · *Status:* To do
+
+- Then class colours pass a deuteranopia/protanopia simulation and each class also has a distinct icon or label.
+
+### CF-1706 Large touch targets for gloves
+
+**As an** Inspector, **I want** buttons big enough to use with work gloves, **so that** I don't take gloves off.
+
+*Priority:* Should · *Status:* To do
+
+- Then primary actions are at least 56x56 dp and destructive actions require a deliberate confirm.
+
+### CF-1707 Onboarding tour
+
+**As an** Inspector, **I want** a short first-run tour, **so that** I can start my first inspection without training.
+
+*Priority:* Should · *Status:* To do
+
+- Given a first launch, then a 4-step skippable tour explains Inspect, History, Alerts and Help, and can be replayed from More.
+
+### CF-1708 Accessibility
+
+**As an** Inspector, **I want** screen reader labels and dynamic text sizes, **so that** the app works for people with visual impairments.
+
+*Priority:* Should · *Status:* To do
+
+- Then all controls have semantic labels, text scales to 200% without clipping, and automated accessibility checks run in widget tests.
+
+### CF-1709 Empty, loading and error states
+
+**As an** Inspector, **I want** clear messages when there's nothing yet, something is loading, or it failed, **so that** I always know what's happening.
+
+*Priority:* Must · *Status:* To do
+
+- Then every list and screen has designed empty, loading (skeleton) and error states with a retry action.
+
+### CF-1710 Search everywhere
+
+**As a** Supervisor, **I want** one search box for batches, stations, notes and users, **so that** I find things fast.
+
+*Priority:* Could · *Status:* To do
+
+- When I type at least 2 characters, then results are grouped by type and open the matching item.
+
+### CF-1711 App branding refresh
+
+**As a** Plant manager, **I want** a refreshed logo, icon and splash screen, **so that** the product looks finished in app stores.
+
+*Priority:* Could · *Status:* To do
+
+- Then app icons and splash screens exist for every platform at all required sizes, generated from one source.
+
+## Epic 18: Reporting and analytics
+
+Turn inspection data into decisions.
+
+### CF-1801 Defect trend charts
+
+**As a** Supervisor, **I want** charts of defect rate and counts over time, **so that** I can see if quality is improving.
+
+*Priority:* Must · *Status:* To do
+
+- Then I can view defect rate per day, week or month, filtered by plant, line, product and defect type.
+
+### CF-1802 Defect Pareto
+
+**As a** Plant manager, **I want** a Pareto chart of defect types, **so that** we fix the biggest problems first.
+
+*Priority:* Should · *Status:* To do
+
+- Then the chart ranks defect types by count with cumulative percentage for the selected period.
+
+### CF-1803 Shift report
+
+**As a** Supervisor, **I want** an automatic report at the end of each shift, **so that** handover is quick and consistent.
+
+*Priority:* Should · *Status:* To do
+
+- Given shift times are configured, then a report with inspections, defect rate, top defects and notes is generated at shift end.
+
+### CF-1804 Batch report PDF
+
+**As a** Supervisor, **I want** a PDF report for a batch with images, **so that** I can send quality evidence to customers.
+
+*Priority:* Must · *Status:* To do
+
+- When I export a batch, then the PDF has batch details, tile counts, defect rate, grade mix, defect images and the model version.
+
+### CF-1805 CSV and Excel export
+
+**As a** Supervisor, **I want** to export any filtered list to CSV or Excel, **so that** I can analyse data in my own tools.
+
+*Priority:* Must · *Status:* To do
+
+- When I export, then the file contains the visible rows and all fields, with UTC and local timestamps.
+
+### CF-1806 Scheduled email reports
+
+**As a** Plant manager, **I want** daily or weekly reports emailed to me, **so that** I stay informed without opening the app.
+
+*Priority:* Could · *Status:* To do
+
+- Given a schedule and recipients, then the report is emailed as PDF with a link to the dashboard.
+
+### CF-1807 Compare lines and products
+
+**As a** Plant manager, **I want** to compare defect rates between lines, products and shifts, **so that** I can find where problems come from.
+
+*Priority:* Should · *Status:* To do
+
+- Then a comparison view shows side-by-side metrics with statistical significance indicated.
+
+### CF-1808 Correlate with production parameters
+
+**As a** Plant manager, **I want** defect rates shown against kiln temperature, glaze batch and press data, **so that** we find root causes.
+
+*Priority:* Could · *Status:* To do
+
+- Given production parameters are imported, then charts can overlay them on defect rate for the same time range.
+
+### CF-1809 Web dashboard
+
+**As a** Plant manager, **I want** a browser dashboard, **so that** I can check quality from my office PC without installing anything.
+
+*Priority:* Should · *Status:* To do
+
+- Then the Flutter web build offers dashboards, history and reports with the same sign-in and permissions.
+
+## Epic 19: Alerts and notifications
+
+Tell the right people about problems in time to act.
+
+### CF-1901 Push notifications
+
+**As a** Supervisor, **I want** push notifications on my phone, **so that** I hear about problems wherever I am.
+
+*Priority:* Must · *Status:* To do
+
+- Given an alert rule fires, then subscribed users get a push notification within 10 seconds that opens the related inspection.
+
+### CF-1902 Defect rate threshold alerts
+
+**As a** Supervisor, **I want** an alert when defect rate passes a limit over a rolling window, **so that** we stop a bad run early.
+
+*Priority:* Must · *Status:* To do
+
+- Given a rule like defect rate > 5% over 100 tiles, when it is exceeded, then an alert fires once and resets when the rate recovers.
+
+### CF-1903 Defect type spike alerts
+
+**As a** Supervisor, **I want** an alert when one defect type suddenly increases, **so that** I catch specific machine problems.
+
+*Priority:* Should · *Status:* To do
+
+- Given a baseline per type, when a type exceeds 3x its baseline in an hour, then an alert names the type and line.
+
+### CF-1904 Station health alerts
+
+**As a** Maintainer, **I want** alerts when a station goes offline, the camera fails or frames stop, **so that** downtime is short.
+
+*Priority:* Must · *Status:* To do
+
+- Given a station misses heartbeats for 60 seconds or reports a camera error, then maintainers are alerted.
+
+### CF-1905 Alert inbox and acknowledgement
+
+**As a** Supervisor, **I want** an Alerts tab where I acknowledge and comment on alerts, **so that** the team knows who is handling what.
+
+*Priority:* Should · *Status:* To do
+
+- When I acknowledge an alert, then others see who acknowledged it and when; unacknowledged alerts escalate after a set time.
+
+### CF-1906 Quiet hours and preferences
+
+**As a** Supervisor, **I want** to choose which alerts I get and when, **so that** I'm not woken for minor issues.
+
+*Priority:* Could · *Status:* To do
+
+- Then I can mute alert types, set quiet hours and choose push, email or both per type.
+
+### CF-1907 Line stack-light output
+
+**As a** Plant manager, **I want** the station to drive a stack light or buzzer on alerts, **so that** people on the floor notice immediately.
+
+*Priority:* Could · *Status:* To do
+
+- Given a USB or network relay is configured, then alert severity maps to light colours and an optional buzzer.
+
+## Epic 20: Integrations
+
+Fit CeraFlaw into the factory's existing systems.
+
+### CF-2001 Reject signal to the line
+
+**As a** Plant manager, **I want** the station to send a reject signal for failed tiles, **so that** bad tiles are removed automatically.
+
+*Priority:* Should · *Status:* To do
+
+- Given a PLC connection (Modbus TCP or OPC UA), when a tile fails, then a reject signal is sent with the tile's timing offset; signals are logged.
+
+### CF-2002 Import batches from MES/ERP
+
+**As a** Supervisor, **I want** batch IDs and product details to come from our MES, **so that** operators pick batches instead of typing them.
+
+*Priority:* Should · *Status:* To do
+
+- Given an MES connection or CSV import, then Start shows the scheduled batches for the line with product and tile size filled in.
+
+### CF-2003 Webhooks
+
+**As a** Maintainer, **I want** webhooks for inspection finished, alert fired and model changed, **so that** other systems react to CeraFlaw events.
+
+*Priority:* Should · *Status:* To do
+
+- When an event happens, then a signed JSON payload is POSTed to each configured URL, with retries and a delivery log.
+
+### CF-2004 Versioned public API
+
+**As a** Maintainer, **I want** a documented, versioned API with API keys, **so that** we can build our own tools on CeraFlaw.
+
+*Priority:* Must · *Status:* To do
+
+- Then `/api/v2` is documented in OpenAPI, requires an API key or token, and v1 keeps working until 3.0.
+
+### CF-2005 Spreadsheet and BI connectors
+
+**As a** Plant manager, **I want** to pull CeraFlaw data into Power BI or Google Sheets, **so that** it fits our existing reporting.
+
+*Priority:* Could · *Status:* To do
+
+- Then a read-only reporting endpoint or scheduled export supports Power BI and Google Sheets refresh.
+
+### CF-2006 Customer quality portal links
+
+**As a** Supervisor, **I want** to share a read-only batch report link with a customer, **so that** customers can verify quality themselves.
+
+*Priority:* Could · *Status:* To do
+
+- When I share a batch, then a link that expires after a set time shows the batch report without sign-in.
+
+## Epic 21: Multi-line operations and fleet management
+
+Run many stations across lines and plants with little effort.
+
+### CF-2101 Station registry and status
+
+**As a** Maintainer, **I want** a list of all stations with status, model version and last seen, **so that** I know the health of the fleet at a glance.
+
+*Priority:* Must · *Status:* To do
+
+- Then each station shows online/offline, current inspection, model version, app version, CPU/GPU load and last heartbeat.
+
+### CF-2102 Remote station configuration
+
+**As a** Maintainer, **I want** to change a station's camera, thresholds and counting line remotely, **so that** I don't walk to every PC.
+
+*Priority:* Should · *Status:* To do
+
+- When I save a configuration change, then the station applies it before its next inspection and records who changed what.
+
+### CF-2103 Multiple cameras per backend
+
+**As a** Maintainer, **I want** one backend PC to serve several cameras or lines, **so that** we need fewer PCs.
+
+*Priority:* Should · *Status:* To do
+
+- Given several camera sources are configured, then each runs its own worker and inspection independently under one API.
+
+### CF-2104 Station software updates
+
+**As a** Maintainer, **I want** station software to update itself from releases, **so that** all stations stay on supported versions.
+
+*Priority:* Could · *Status:* To do
+
+- Given an update is available, then the station downloads it, installs at an idle time and reports success or rolls back.
+
+### CF-2105 Backend packaged as a service
+
+**As a** Maintainer, **I want** installers that set up the backend as a system service, **so that** stations start automatically after power cuts.
+
+*Priority:* Must · *Status:* To do
+
+- Then Windows, macOS and Linux installers register the backend as a service with automatic restart (covers CF-1007 for desktop).
+
+### CF-2106 Line and shift configuration
+
+**As an** Admin, **I want** to define shifts and production calendars per plant, **so that** reports and alerts follow real shift times.
+
+*Priority:* Should · *Status:* To do
+
+- Then shifts have names, times and days, and inspections are tagged with the shift they ran in.
+
+## Epic 22: Security, privacy and compliance
+
+Protect data and meet the expectations of industrial customers.
+
+### CF-2201 Encrypted connections
+
+**As an** Admin, **I want** all traffic between apps, stations and server encrypted, **so that** data can't be read on the network.
+
+*Priority:* Must · *Status:* To do
+
+- Then cloud and on-prem servers use TLS; stations use TLS or a pinned self-signed certificate on the LAN.
+
+### CF-2202 Audit log
+
+**As an** Admin, **I want** a log of sign-ins, setting changes, deletions and model changes, **so that** we can investigate incidents and pass audits.
+
+*Priority:* Must · *Status:* To do
+
+- Then audit entries record who, what, when and from where, are read-only, and are kept for at least one year.
+
+### CF-2203 Data retention policies
+
+**As an** Admin, **I want** to set how long images and inspections are kept, **so that** storage and privacy rules are respected.
+
+*Priority:* Should · *Status:* To do
+
+- Given a retention period, then older images are deleted automatically while summary records are kept, and deletions are audited.
+
+### CF-2204 Soft delete and restore
+
+**As a** Supervisor, **I want** deleted inspections to go to a bin for 30 days, **so that** mistakes can be undone.
+
+*Priority:* Should · *Status:* To do
+
+- When I delete an inspection, then it moves to Deleted items and can be restored by a Supervisor for 30 days.
+
+### CF-2205 Secure model files
+
+**As a** Maintainer, **I want** model files signed and verified before loading, **so that** a tampered model can't run code on stations.
+
+*Priority:* Should · *Status:* To do
+
+- Then models are distributed with signatures, stations refuse unsigned models, and safer formats (ONNX, TorchScript) are preferred over pickles.
+
+### CF-2206 Dependency and secret scanning
+
+**As a** Maintainer, **I want** automatic scanning for vulnerable dependencies and leaked secrets, **so that** security problems are caught in CI.
+
+*Priority:* Must · *Status:* To do
+
+- Then CI runs dependency audit (pip-audit, `dart pub outdated`), CodeQL and secret scanning, and fails on high-severity findings.
+
+### CF-2207 GDPR-ready data handling
+
+**As an** Admin, **I want** to export and delete a user's personal data, **so that** we meet privacy law.
+
+*Priority:* Could · *Status:* To do
+
+- When an admin requests it, then a user's personal data is exported as JSON or erased, while inspection records are kept anonymised.
+
+## Epic 23: Reliability, observability and performance
+
+Keep the system fast, healthy and easy to diagnose.
+
+### CF-2301 Structured logs and log viewer
+
+**As a** Maintainer, **I want** structured logs from stations viewable in the app, **so that** I diagnose problems without remote desktop.
+
+*Priority:* Should · *Status:* To do
+
+- Then logs are JSON with correlation IDs and the station detail screen shows the last 1,000 lines with filters.
+
+### CF-2302 Metrics endpoint
+
+**As a** Maintainer, **I want** a Prometheus metrics endpoint on stations and server, **so that** we can monitor FPS, latency and errors.
+
+*Priority:* Should · *Status:* To do
+
+- Then `/metrics` exposes frames per second, inference latency, queue lengths, errors and uptime.
+
+### CF-2303 Crash reporting
+
+**As a** Maintainer, **I want** app crashes reported automatically, **so that** bugs get fixed before users report them.
+
+*Priority:* Must · *Status:* To do
+
+- Then mobile and desktop crashes are sent (with consent) to a crash service with app version and device details, without personal data.
+
+### CF-2304 Resilient inspections
+
+**As an** Inspector, **I want** an inspection to survive a backend restart, **so that** a crash doesn't lose a running batch.
+
+*Priority:* Must · *Status:* To do
+
+- Given the backend restarts mid-run, then on restart it marks the run as interrupted with counts so far saved, and the app offers to resume or finish it.
+
+### CF-2305 Database migrations
+
+**As a** Maintainer, **I want** safe automatic schema migrations, **so that** upgrades never break existing history.
+
+*Priority:* Must · *Status:* To do
+
+- Then schema changes are numbered migrations applied on start, with a test that upgrades a database from every released version.
+
+### CF-2306 Performance budget in CI
+
+**As a** ML engineer, **I want** CI to fail if inference or API latency regresses, **so that** the product stays real-time.
+
+*Priority:* Could · *Status:* To do
+
+- Then a benchmark job measures frames per second on a fixed clip and fails if it drops more than 10% from the baseline.
+
+### CF-2307 End-to-end tests
+
+**As a** Maintainer, **I want** automated tests that drive the real app against a real backend, **so that** releases don't break the main flow.
+
+*Priority:* Should · *Status:* To do
+
+- Then an integration test runs the backend on the sample video and the app via `integration_test`, covering start, live counts, finish and history, on every release.
+
+### CF-2308 Backup and restore
+
+**As an** Admin, **I want** automatic backups of the server database and images, **so that** we can recover from disk failure.
+
+*Priority:* Must · *Status:* To do
+
+- Then nightly backups run with 30-day retention, and a documented restore is tested each release.
+
+## Epic 24: Localisation, help and support
+
+Make CeraFlaw usable by every operator and easy to get help with.
+
+### CF-2401 Sinhala and Tamil translations
+
+**As an** Inspector, **I want** the app in Sinhala or Tamil, **so that** operators who prefer their own language can use it confidently.
+
+*Priority:* Must · *Status:* To do
+
+- Then all UI text is externalised (ARB files), Sinhala and Tamil translations are complete, and the language can be changed in Settings.
+
+### CF-2402 More languages
+
+**As a** Plant manager, **I want** support for additional languages, **so that** plants in other countries can use it.
+
+*Priority:* Could · *Status:* To do
+
+- Then adding a language requires only a new ARB file, and right-to-left layouts work.
+
+### CF-2403 Local units and formats
+
+**As a** Supervisor, **I want** dates, numbers and sizes in my local format, **so that** reports read naturally.
+
+*Priority:* Should · *Status:* To do
+
+- Then dates, times, decimals and units (cm, mm, inches) follow the chosen locale.
+
+### CF-2404 Searchable in-app help
+
+**As an** Inspector, **I want** a searchable help centre in the app, **so that** I can solve common problems myself.
+
+*Priority:* Should · *Status:* To do
+
+- Then the manual is split into searchable articles with images, available offline, in every supported language.
+
+### CF-2405 Contextual help
+
+**As an** Inspector, **I want** a help icon on each screen that explains it, **so that** I learn as I go.
+
+*Priority:* Could · *Status:* To do
+
+- When I tap help on a screen, then the matching help article opens at the right section.
+
+### CF-2406 Send feedback and support requests
+
+**As an** Inspector, **I want** to send feedback or a support request with logs from the app, **so that** problems get fixed quickly.
+
+*Priority:* Should · *Status:* To do
+
+- When I send feedback, then it includes my message, optional screenshot, app version and recent logs (with consent).
+
+### CF-2407 Release notes in the app
+
+**As an** Inspector, **I want** to see what's new after an update, **so that** I know about new features and fixes.
+
+*Priority:* Could · *Status:* To do
+
+- Given the app was updated, then a What's new sheet shows the release notes once.
+
+### CF-2408 Training mode
+
+**As a** Supervisor, **I want** a training mode that uses recorded video and doesn't save to history, **so that** new staff can practise safely.
+
+*Priority:* Should · *Status:* To do
+
+- Given training mode is on, then inspections run on sample footage, are clearly labelled TRAINING, and are not synced or counted in reports.
