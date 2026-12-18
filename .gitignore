@@ -28,3 +28,4 @@ runs/
 # Local app data written at runtime
 frontend/notes.json
 frontend/production_history.json
+backend/data/

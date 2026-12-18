@@ -41,6 +41,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
       - name: Run tests
-        run: python -m pytest backend/test -v
+        run: python -m pytest -v
+        working-directory: backend
         env:
           QT_QPA_PLATFORM: offscreen
