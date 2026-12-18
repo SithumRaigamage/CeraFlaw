@@ -10,6 +10,8 @@ a change to behaviour should update the matching document in the same pull reque
 | | [User stories](product/user-stories.md) | You are planning, building or testing a feature |
 | | [Requirements](product/requirements.md) | You need the functional and non-functional requirements |
 | | [Roadmap](product/roadmap.md) | You want to know what comes after 1.0 |
+| | [2.0 recommendations](product/v2-recommendations.md) | You want the plan for the mobile-first 2.0 product |
+| | [2.0 backlog](product/backlog-v2.md) | You are planning or building 2.0 features |
 | Architecture | [Overview](architecture/overview.md) | You are new to the code |
 | | [Tech stack](architecture/tech-stack.md) | You want to know what each technology does and why it was picked |
 | | [Decision records](architecture/adr/README.md) | You want the reasoning behind a design choice |
