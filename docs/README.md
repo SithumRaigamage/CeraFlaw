@@ -1,0 +1,27 @@
+# CeraFlaw documentation
+
+Start here. Every document lives in this folder and is versioned with the code, so
+a change to behaviour should update the matching document in the same pull request.
+
+| Area | Document | Read it when |
+|---|---|---|
+| Product | [Vision](product/vision.md) | You want to know what CeraFlaw is for and what it deliberately does not do |
+| | [Personas](product/personas.md) | You need to know who uses it |
+| | [User stories](product/user-stories.md) | You are planning, building or testing a feature |
+| | [Requirements](product/requirements.md) | You need the functional and non-functional requirements |
+| | [Roadmap](product/roadmap.md) | You want to know what comes after 1.0 |
+| Architecture | [Overview](architecture/overview.md) | You are new to the code |
+| | [Tech stack](architecture/tech-stack.md) | You want to know what each technology does and why it was picked |
+| | [Decision records](architecture/adr/README.md) | You want the reasoning behind a design choice |
+| Reference | [API](api/README.md) and [OpenAPI spec](api/openapi.yaml) | You are calling or changing the backend API |
+| | [Database](data/database.md) | You are reading or changing stored data |
+| | [Model card](ml/model-card.md) | You are working with the detection model |
+| Quality | [Test strategy](testing/strategy.md) | You are writing or running tests |
+| Operations | [Configuration](operations/configuration.md) | You are setting up a machine |
+| | [Deployment](operations/deployment.md) | You are installing CeraFlaw for real use |
+| | [Troubleshooting](operations/troubleshooting.md) | Something is not working |
+| | [Release process](operations/release-process.md) | You are cutting a release |
+| | [Glossary](glossary.md) | A term is unclear |
+
+The end-user manual shown inside the app is
+[`frontend/assets/manual.md`](../frontend/assets/manual.md).
