@@ -85,7 +85,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('verdict-mix')), findsOneWidget);
       expect(find.text('Pass  1'), findsOneWidget);
-      expect(find.text('Review / Fail  1'), findsOneWidget);
+      expect(find.text('Fail  1'), findsOneWidget);
+      expect(find.text('Review  0'), findsOneWidget);
 
       // Sorted by count: edge chipping (3) first, then line/crack (1).
       final edgeY = tester

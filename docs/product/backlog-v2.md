@@ -1247,7 +1247,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Supervisor, **I want** to confirm a REVIEW as PASS or FAIL with a reason, **so that** borderline tiles get a final decision with a name on it.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Done (backend `POST /api/inspections/{id}/resolve`; app: History "Needs review" filter, resolve dialog with reason and name, dashboard verdict mix)
 
 - When I resolve a REVIEW, then `final_verdict`, `resolved_by`, `resolved_at` and `reason` are saved and `ai_verdict` is unchanged.
 - History has an Open reviews filter, and the Fail filter shows only FAIL.

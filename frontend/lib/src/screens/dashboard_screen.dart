@@ -212,10 +212,11 @@ class _KpiGrid extends StatelessWidget {
         color: AppColors.edgeChip,
       ),
       _KpiItem(
-        label: 'Top Defect',
-        value: summary.topDefect?.replaceAll('_', ' ') ?? 'None',
-        icon: Icons.analytics_outlined,
-        color: Theme.of(context).colorScheme.primary,
+        label: 'Open Reviews',
+        value: '${summary.reviewCount}',
+        icon: VerdictStyle.review.icon,
+        color: VerdictStyle.review.foreground(context),
+        key: const ValueKey('kpi-open-reviews'),
       ),
     ];
 
@@ -229,6 +230,7 @@ class _KpiGrid extends StatelessWidget {
           children: [
             for (final c in cards)
               SizedBox(
+                key: c.key,
                 width: width,
                 child: Card(
                   child: Padding(
@@ -268,7 +270,9 @@ class _KpiItem {
     required this.value,
     required this.icon,
     required this.color,
+    this.key,
   });
+  final Key? key;
   final String label;
   final String value;
   final IconData icon;
@@ -282,18 +286,19 @@ class _VerdictMixCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final total = summary.passCount + summary.failCount;
-    final passFlex = summary.passCount;
-    final failFlex = summary.failCount;
+    final segments = [
+      (VerdictStyle.pass, 'Pass', summary.passCount, _Pattern.solid),
+      (VerdictStyle.review, 'Review', summary.reviewCount, _Pattern.lines),
+      (VerdictStyle.fail, 'Fail', summary.failCount, _Pattern.hatch),
+      (
+        VerdictStyle.incomplete,
+        'Incomplete',
+        summary.incompleteCount,
+        _Pattern.dots
+      ),
+    ];
+    final shown = segments.where((s) => s.$3 > 0).toList();
     final textTheme = Theme.of(context).textTheme;
-    Widget legend(VerdictStyle style, String label, int count) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(style.icon, size: 18, color: style.foreground(context)),
-            const SizedBox(width: 6),
-            Text('$label  $count', style: textTheme.bodyMedium),
-          ],
-        );
 
     return Card(
       key: const ValueKey('verdict-mix'),
@@ -310,24 +315,22 @@ class _VerdictMixCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               child: SizedBox(
                 height: 18,
-                child: total == 0
+                child: shown.isEmpty
                     ? ColoredBox(
                         color: Theme.of(context)
                             .colorScheme
                             .surfaceContainerHighest)
                     : Row(
                         children: [
-                          if (passFlex > 0)
+                          for (final (i, seg) in shown.indexed) ...[
+                            if (i > 0) const SizedBox(width: 2),
                             Expanded(
-                                flex: passFlex,
-                                child: const ColoredBox(color: AppColors.pass)),
-                          if (passFlex > 0 && failFlex > 0)
-                            const SizedBox(width: 2),
-                          if (failFlex > 0)
-                            Expanded(
-                                flex: failFlex,
-                                child:
-                                    const _HatchedBar(color: AppColors.fail)),
+                              flex: seg.$3,
+                              child: CustomPaint(
+                                painter: _PatternPainter(seg.$1.color, seg.$4),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
               ),
@@ -337,10 +340,35 @@ class _VerdictMixCard extends StatelessWidget {
               spacing: 20,
               runSpacing: 6,
               children: [
-                legend(VerdictStyle.pass, 'Pass', summary.passCount),
-                legend(VerdictStyle.fail, 'Review / Fail', summary.failCount),
+                for (final (style, label, count, _) in segments)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(style.icon,
+                          size: 18, color: style.foreground(context)),
+                      const SizedBox(width: 6),
+                      Text('$label  $count', style: textTheme.bodyMedium),
+                    ],
+                  ),
               ],
             ),
+            if (summary.runningCount > 0) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(VerdictStyle.running.icon,
+                      size: 18,
+                      color: VerdictStyle.running.foreground(context)),
+                  const SizedBox(width: 6),
+                  Text(
+                    summary.runningCount == 1
+                        ? '1 line run in progress'
+                        : '${summary.runningCount} line runs in progress',
+                    style: textTheme.bodyMedium,
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -348,37 +376,45 @@ class _VerdictMixCard extends StatelessWidget {
   }
 }
 
-/// Solid bar with diagonal stripes, so "not passed" differs from "passed"
-/// by pattern as well as hue.
-class _HatchedBar extends StatelessWidget {
-  const _HatchedBar({required this.color});
+/// Fill patterns so verdict segments differ by texture as well as hue.
+enum _Pattern { solid, lines, hatch, dots }
+
+class _PatternPainter extends CustomPainter {
+  _PatternPainter(this.color, this.pattern);
 
   final Color color;
-
-  @override
-  Widget build(BuildContext context) =>
-      CustomPaint(painter: _HatchPainter(color));
-}
-
-class _HatchPainter extends CustomPainter {
-  _HatchPainter(this.color);
-
-  final Color color;
+  final _Pattern pattern;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = color);
-    final stripe = Paint()
-      ..color = Colors.white.withValues(alpha: 0.35)
+    final mark = Paint()
+      ..color = Colors.white.withValues(alpha: 0.4)
       ..strokeWidth = 3;
-    for (double x = -size.height; x < size.width; x += 8) {
-      canvas.drawLine(
-          Offset(x, size.height), Offset(x + size.height, 0), stripe);
+    switch (pattern) {
+      case _Pattern.solid:
+        break;
+      case _Pattern.lines:
+        for (double y = 3; y < size.height; y += 6) {
+          canvas.drawLine(Offset(0, y), Offset(size.width, y), mark);
+        }
+      case _Pattern.hatch:
+        for (double x = -size.height; x < size.width; x += 8) {
+          canvas.drawLine(
+              Offset(x, size.height), Offset(x + size.height, 0), mark);
+        }
+      case _Pattern.dots:
+        for (double x = 4; x < size.width; x += 8) {
+          for (double y = 4; y < size.height; y += 8) {
+            canvas.drawCircle(Offset(x, y), 1.6, mark);
+          }
+        }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _HatchPainter old) => old.color != color;
+  bool shouldRepaint(covariant _PatternPainter old) =>
+      old.color != color || old.pattern != pattern;
 }
 
 /// Defect Pareto: classes sorted by count, each row tappable to reveal its
@@ -650,7 +686,7 @@ class _RecentRunsCard extends StatelessWidget {
                   title: Text('${item.batchId} (${item.tileSize} cm)'),
                   subtitle: Text(
                       '${dateFormat.format(item.startedAt)} • ${item.counts.total} defects'),
-                  trailing: VerdictBadge(verdict: item.verdict),
+                  trailing: VerdictBadge(verdict: item.displayVerdict),
                 ),
           ],
         ),

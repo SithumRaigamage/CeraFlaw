@@ -28,6 +28,10 @@
 | `pass` | `#16A34A` | `PASS` fill and bar. Text: `#166534` light / `#4ADE80` dark. Icon `check_circle` |
 | `review` | `#D97706` | `REVIEW` fill. Text: `#92400E` light / `#FBBF24` dark. Icon `warning` (triangle) |
 | `fail` | `#DC2626` | `FAIL` fill and bar. Text: `#991B1B` light / `#F87171` dark. Icon `cancel` |
+| `incomplete` | `#64748B` | `INCOMPLETE` (run cut short). Text: `#334155` light / `#CBD5E1` dark. Icon `help_outline` |
+| `running` | `#0072B2` | `RUNNING` badge for an open line run. Text: `#075985` light / `#7DD3FC` dark. Icon `play_circle_outline` |
+
+Unknown verdict strings fall back to the `FAIL` style so nothing unrecognised looks safe. In the Verdict Mix bar each verdict also has a fill pattern: PASS solid, REVIEW horizontal lines, FAIL diagonal hatch, INCOMPLETE dots.
 
 Line / crack moved from crimson to violet (Dec 2026) so it no longer shares a hue with `FAIL`, and surface defect moved from teal to Okabe-Ito blue so it no longer blends with the brand teal. Amber, blue and violet stay distinguishable under deuteranopia and protanopia.
 
@@ -51,6 +55,8 @@ Tokens live in `frontend/lib/src/theme/app_theme.dart`: `AppColors`, `VerdictSty
 - **VerdictBanner:** Single-result banner. `8 px` solid verdict-colour stripe on the left, `44 px` verdict icon, `Verdict: FAIL` in `headlineSmall` extra-bold, then a plain-language instruction (for example "Reject tile. Defect over the limit. Pull the tile from the line."). Readable from about 1 m.
 - **DefectMarker:** Coloured shape icon for a defect class. Used in chips, Pareto rows, live counters and detail views.
 - **Adaptive detail (`showAdaptiveDetail`):** Bottom sheet with drag handle on phones (`< 720 px`), centred dialog (max `480 px`) on wide screens. Always ends with a full-width `Close` button.
+- **Live verdict + alert (line screen):** tinted verdict row (`Live verdict: REVIEW`) under the run-state chip; once the run would FAIL, an `errorContainer` bar with a report icon and the defect limit, announced as a live region.
+- **Resolve dialog:** for an open REVIEW, `Confirm PASS` (filled) and `Confirm FAIL` (outlined) glove buttons, then a dialog with required Reason and Your name fields. The last name is remembered on the device.
 - **Empty / error state:** Centred `56 px` icon, title, one-line explanation and one action button (for example `Start an inspection`, `Retry`).
 - **BackendStatus Pill:** Health indicator in the top bar with a state icon (`check_circle` / `cloud_off` / `sync`). Full label on wide screens (`Backend connected`), short label on phones (`Online` / `Offline`) so the title keeps its room. Tap target `48 dp` high; tap re-checks.
 

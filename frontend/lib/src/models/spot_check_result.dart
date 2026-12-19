@@ -1,4 +1,5 @@
 import 'detection_status.dart';
+import 'thresholds.dart';
 
 class DefectDetectionItem {
   const DefectDetectionItem({
@@ -39,6 +40,9 @@ class SpotCheckResult {
     required this.inferenceMs,
     required this.annotatedImageBase64,
     this.inspectionId,
+    this.aiVerdict,
+    this.ruleVersion,
+    this.thresholds,
   });
 
   final String verdict;
@@ -51,6 +55,11 @@ class SpotCheckResult {
   final double inferenceMs;
   final String annotatedImageBase64;
   final int? inspectionId;
+  final String? aiVerdict;
+  final String? ruleVersion;
+
+  /// Thresholds the verdict was computed with.
+  final Thresholds? thresholds;
 
   factory SpotCheckResult.fromJson(Map<String, dynamic> json) =>
       SpotCheckResult(
@@ -69,5 +78,11 @@ class SpotCheckResult {
         inferenceMs: (json['inference_ms'] as num?)?.toDouble() ?? 0.0,
         annotatedImageBase64: json['annotated_image_base64'] as String? ?? '',
         inspectionId: (json['inspection_id'] as num?)?.toInt(),
+        aiVerdict: json['ai_verdict'] as String?,
+        ruleVersion: json['rule_version'] as String?,
+        thresholds: json['thresholds'] is Map
+            ? Thresholds.fromJson(
+                (json['thresholds'] as Map).cast<String, dynamic>())
+            : null,
       );
 }

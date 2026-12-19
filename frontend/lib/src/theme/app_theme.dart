@@ -23,6 +23,8 @@ class AppColors {
   static const pass = Color(0xFF16A34A);
   static const review = Color(0xFFD97706);
   static const fail = Color(0xFFDC2626);
+  static const incomplete = Color(0xFF64748B); // Slate
+  static const running = Color(0xFF0072B2); // Blue
 
   static Color forVerdict(String verdict) => VerdictStyle.of(verdict).color;
 }
@@ -79,9 +81,33 @@ class VerdictStyle {
     guidance: 'Defect over the limit. Pull the tile from the line.',
   );
 
+  static const incomplete = VerdictStyle._(
+    key: 'INCOMPLETE',
+    color: AppColors.incomplete,
+    onLight: Color(0xFF334155),
+    onDark: Color(0xFFCBD5E1),
+    icon: Icons.help_outline,
+    headline: 'Run not finished',
+    guidance:
+        'The camera, model or backend stopped early. Re-inspect the batch.',
+  );
+
+  static const running = VerdictStyle._(
+    key: 'RUNNING',
+    color: AppColors.running,
+    onLight: Color(0xFF075985),
+    onDark: Color(0xFF7DD3FC),
+    icon: Icons.play_circle_outline,
+    headline: 'Run in progress',
+    guidance: 'Counts are still coming in.',
+  );
+
+  /// Unknown values fall back to FAIL so nothing unrecognised looks safe.
   static VerdictStyle of(String verdict) => switch (verdict.toUpperCase()) {
         'PASS' => pass,
         'REVIEW' => review,
+        'INCOMPLETE' => incomplete,
+        'RUNNING' => running,
         _ => fail,
       };
 

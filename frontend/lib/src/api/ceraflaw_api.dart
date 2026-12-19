@@ -7,6 +7,7 @@ import '../models/analytics_summary.dart';
 import '../models/detection_status.dart';
 import '../models/inspection.dart';
 import '../models/spot_check_result.dart';
+import '../models/thresholds.dart';
 
 /// Thrown when the backend is unreachable or returns an error.
 class ApiException implements Exception {
@@ -100,11 +101,62 @@ class CeraFlawApi {
     }
   }
 
-  Future<List<Inspection>> history() async {
-    final r = await _send(_client.get(_uri('/api/history')));
+  /// Saved runs, newest first. [verdict] filters by PASS, REVIEW, FAIL or
+  /// INCOMPLETE.
+  Future<List<Inspection>> history({String? verdict}) async {
+    final uri = _uri('/api/history').replace(
+      queryParameters: verdict == null ? null : {'verdict': verdict},
+    );
+    final r = await _send(_client.get(uri));
     return (jsonDecode(r.body) as List)
         .map((e) => Inspection.fromJson((e as Map).cast<String, dynamic>()))
         .toList();
+  }
+
+  Future<Inspection> inspection(int id) async {
+    final r = await _send(_client.get(_uri('/api/inspections/$id')));
+    return Inspection.fromJson(_json(r));
+  }
+
+  /// Resolves an open REVIEW as PASS or FAIL. The AI verdict is kept.
+  Future<Inspection> resolveInspection(
+    int id, {
+    required String verdict,
+    required String reason,
+    required String resolvedBy,
+  }) async {
+    final r = await _send(_client.post(
+      _uri('/api/inspections/$id/resolve'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'verdict': verdict,
+        'reason': reason,
+        'resolved_by': resolvedBy,
+      }),
+    ));
+    return Inspection.fromJson(_json(r));
+  }
+
+  Future<Thresholds> thresholds() async {
+    final r = await _send(_client.get(_uri('/api/settings/thresholds')));
+    return Thresholds.fromJson(_json(r));
+  }
+
+  /// Saves only the given threshold fields (see [Thresholds.changesFrom]).
+  /// Fails with 409 while a run is in progress.
+  Future<Thresholds> updateThresholds(Map<String, dynamic> changes) async {
+    final r = await _send(_client.put(
+      _uri('/api/settings/thresholds'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(changes),
+    ));
+    return Thresholds.fromJson(_json(r));
+  }
+
+  /// Resets thresholds to the backend's `CERAFLAW_*` values.
+  Future<Thresholds> resetThresholds() async {
+    final r = await _send(_client.delete(_uri('/api/settings/thresholds')));
+    return Thresholds.fromJson(_json(r));
   }
 
   Future<void> clearHistory() async {
