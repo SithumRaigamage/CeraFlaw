@@ -6,6 +6,17 @@ All notable changes to CeraFlaw are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Claude Code project skills: `benchmark-model`, `audit-dataset`, `change-db-schema`,
+  `check-adaptive-ui` and `security-check`.
+- Shared Claude Code plugin config in `.claude/settings.json`: official Dart/Flutter
+  skills, Anthropic document skills, and plugins for Python LSP, security guidance,
+  code review, Playwright and FiftyOne.
+
+### Changed
+- `CLAUDE.md` describes the mobile, desktop and web direction, work areas, and the
+  schema, security and model-card docs that must stay in sync.
+
 ## [1.0.0]
 
 ### Added
