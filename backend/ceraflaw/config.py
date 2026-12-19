@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import socket
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -48,6 +49,17 @@ class Config:
     run_fail_defects: int = field(default_factory=lambda: int(_env("RUN_FAIL_DEFECTS", "5")))
     # largest accepted spot-check upload, in megabytes
     max_upload_mb: int = field(default_factory=lambda: int(_env("MAX_UPLOAD_MB", "20")))
+    # traceability (CF-2504, CF-2505, CF-2509, CF-2508)
+    station_name: str = field(
+        default_factory=lambda: _env("STATION_NAME", socket.gethostname() or "station")
+    )
+    timezone: str = field(default_factory=lambda: _env("TIMEZONE", "UTC"))
+    shifts: str = field(
+        default_factory=lambda: _env("SHIFTS", "A=06:00-14:00,B=14:00-22:00,C=22:00-06:00")
+    )
+    batch_pattern: str = field(default_factory=lambda: _env("BATCH_PATTERN", ""))
+    api_key: str = field(default_factory=lambda: _env("API_KEY", ""))
+    allow_purge: bool = field(default_factory=lambda: _flag("ALLOW_PURGE"))
     frame_width: int = 1024
     frame_height: int = 768
     # x position of the vertical counting line, and how close (px) a defect

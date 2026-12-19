@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 from pathlib import Path
 
-import cv2
 import numpy as np
 
 from ceraflaw.app import create_app
@@ -15,10 +14,9 @@ from ceraflaw.detector import inspect_image
 
 
 def _dummy_jpeg_bytes() -> bytes:
-    img = np.zeros((120, 160, 3), dtype=np.uint8)
-    ok, buf = cv2.imencode(".jpg", img)
-    assert ok
-    return buf.tobytes()
+    from tests.conftest import tile_jpeg_bytes
+
+    return tile_jpeg_bytes()
 
 
 def test_inspect_image_pass_and_fail_verdicts():
@@ -62,7 +60,12 @@ def test_spot_check_endpoint_and_analytics_and_csv(tmp_path: Path):
     b64 = base64.b64encode(_dummy_jpeg_bytes()).decode("ascii")
     res = client.post(
         "/api/inspect/image",
-        json={"image_base64": b64, "batch_id": "SPOT-42", "tile_size": "60x60"},
+        json={
+            "image_base64": b64,
+            "batch_id": "SPOT-42",
+            "tile_size": "60x60",
+            "operator": "Nimal",
+        },
     )
     assert res.status_code == 200
     body = res.get_json()

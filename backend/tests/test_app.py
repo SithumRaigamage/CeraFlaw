@@ -2,6 +2,7 @@ import pytest
 
 from ceraflaw.app import create_app
 from ceraflaw.config import Config
+from tests.conftest import tile_jpeg_b64
 
 
 class FakeWorker:
@@ -39,7 +40,10 @@ def test_health(client):
 
 
 def test_full_inspection_is_saved_to_history(client):
-    r = client.post("/api/detection/start", json={"batch_id": "B1", "tile_size": "60x60"})
+    r = client.post(
+        "/api/detection/start",
+        json={"batch_id": "B1", "tile_size": "60x60", "operator": "Nimal"},
+    )
     assert r.status_code == 201
     assert client.get("/api/detection/status").json["running"] is True
 
@@ -54,21 +58,39 @@ def test_full_inspection_is_saved_to_history(client):
 
 def test_start_requires_batch_and_tile(client):
     assert client.post("/api/detection/start", json={"batch_id": "B1"}).status_code == 400
+    assert (
+        client.post(
+            "/api/detection/start", json={"batch_id": "B1", "tile_size": "60x60"}
+        ).status_code
+        == 400
+    )
 
 
 def test_double_start_and_idle_stop_are_conflicts(client):
-    client.post("/api/detection/start", json={"batch_id": "B1", "tile_size": "60x60"})
-    again = client.post("/api/detection/start", json={"batch_id": "B1", "tile_size": "60x60"})
+    body = {"batch_id": "B1", "tile_size": "60x60", "operator": "Nimal"}
+    client.post("/api/detection/start", json=body)
+    again = client.post("/api/detection/start", json=body)
     assert again.status_code == 409
     client.post("/api/detection/stop")
     assert client.post("/api/detection/stop").status_code == 409
 
 
-def test_clear_history(client):
-    client.post("/api/detection/start", json={"batch_id": "B1", "tile_size": "60x60"})
+def test_clear_history_requires_allow_purge(worker, db):
+    app = create_app(Config(), worker=worker, db=db)
+    client = app.test_client()
+    client.post(
+        "/api/detection/start",
+        json={"batch_id": "B1", "tile_size": "60x60", "operator": "Nimal"},
+    )
     client.post("/api/detection/stop")
-    assert client.delete("/api/history").status_code == 204
-    assert client.get("/api/history").json == []
+    assert client.delete("/api/history").status_code == 403
+    assert len(client.get("/api/history").json) == 1
+
+    purge_client = create_app(Config(allow_purge=True), worker=worker, db=db).test_client()
+    r = purge_client.delete("/api/history")
+    assert r.status_code == 200
+    assert r.json["deleted"] == 1 and r.json["exported"]
+    assert purge_client.get("/api/history").json == []
 
 
 def test_start_failure_returns_500(client, worker):
@@ -76,7 +98,10 @@ def test_start_failure_returns_500(client, worker):
         raise OSError("model missing")
 
     worker.start = boom
-    r = client.post("/api/detection/start", json={"batch_id": "B1", "tile_size": "60x60"})
+    r = client.post(
+        "/api/detection/start",
+        json={"batch_id": "B1", "tile_size": "60x60", "operator": "Nimal"},
+    )
     assert r.status_code == 500
     assert "model missing" in r.json["error"]
 
@@ -89,7 +114,10 @@ def test_legacy_routes_still_work(client):
 
 
 def test_stop_saves_run_when_video_already_ended(client, worker):
-    client.post("/api/detection/start", json={"batch_id": "B2", "tile_size": "30x30"})
+    client.post(
+        "/api/detection/start",
+        json={"batch_id": "B2", "tile_size": "30x30", "operator": "Nimal"},
+    )
     worker.running = False  # source ended by itself
     worker.counts = {"edge_chipping_count": 0, "surface_defect_count": 4, "line_crack_count": 0}
     r = client.post("/api/detection/stop")
@@ -108,21 +136,27 @@ def test_latest_frame(client, worker):
 
 
 def test_stop_stores_line_run_verdict(client, db):
-    client.post("/api/detection/start", json={"batch_id": "B1", "tile_size": "60x60"})
+    client.post(
+        "/api/detection/start",
+        json={"batch_id": "B1", "tile_size": "60x60", "operator": "Nimal"},
+    )
     r = client.post("/api/detection/stop")
     assert r.json["verdict"] == "FAIL"  # 6 counted defects >= CERAFLAW_RUN_FAIL_DEFECTS (5)
     [row] = db.list_inspections()
     assert (row["status"], row["ai_verdict"], row["rule_version"]) == (
         "completed",
         "FAIL",
-        "2026.12-1",
+        "2026.12-2",
     )
     assert row["review_conf"] == 0.4 and row["fail_conf"] == 0.6
     assert row["model_name"] == "model_n.pt"
 
 
 def test_live_status_raises_alert_at_run_fail_threshold(client, worker):
-    client.post("/api/detection/start", json={"batch_id": "B1", "tile_size": "60x60"})
+    client.post(
+        "/api/detection/start",
+        json={"batch_id": "B1", "tile_size": "60x60", "operator": "Nimal"},
+    )
     status = client.get("/api/detection/status").json
     assert status["live_verdict"] == "PASS" and status["alert"] is False
     worker.counts = {"edge_chipping_count": 1, "surface_defect_count": 0, "line_crack_count": 0}
@@ -133,7 +167,10 @@ def test_live_status_raises_alert_at_run_fail_threshold(client, worker):
 
 
 def test_run_with_worker_error_is_incomplete(client, worker, db):
-    client.post("/api/detection/start", json={"batch_id": "B3", "tile_size": "60x60"})
+    client.post(
+        "/api/detection/start",
+        json={"batch_id": "B3", "tile_size": "60x60", "operator": "Nimal"},
+    )
     worker.running = False
     worker.error = "camera lost"
     r = client.post("/api/detection/stop")
@@ -176,7 +213,10 @@ def test_invalid_thresholds_are_400(client, body):
 
 
 def test_thresholds_locked_while_running(client):
-    client.post("/api/detection/start", json={"batch_id": "B1", "tile_size": "60x60"})
+    client.post(
+        "/api/detection/start",
+        json={"batch_id": "B1", "tile_size": "60x60", "operator": "Nimal"},
+    )
     assert client.put("/api/settings/thresholds", json={"fail": 0.7}).status_code == 409
     assert client.delete("/api/settings/thresholds").status_code == 409
 
@@ -184,26 +224,16 @@ def test_thresholds_locked_while_running(client):
 def test_new_thresholds_apply_to_spot_checks(db):
     app = create_app(Config(), db=db, predictor=lambda _f: [(10, 10, 60, 60, 0.65, 0)])
     client = app.test_client()
-    img = "data:image/jpeg;base64," + _jpeg_b64()
-    assert client.post("/api/inspect/image", json={"image_base64": img}).json["verdict"] == "FAIL"
+    img = "data:image/jpeg;base64," + tile_jpeg_b64()
+    req = {"image_base64": img, "operator": "Nimal"}
+    assert client.post("/api/inspect/image", json=req).json["verdict"] == "FAIL"
     client.put("/api/settings/thresholds", json={"fail": 0.7})
-    body = client.post("/api/inspect/image", json={"image_base64": img}).json
+    body = client.post("/api/inspect/image", json=req).json
     assert body["verdict"] == "REVIEW"
     assert body["thresholds"]["fail"] == 0.7
-    assert body["rule_version"] == "2026.12-1"
+    assert body["rule_version"] == "2026.12-2"
     row = db.get_inspection(body["inspection_id"])
     assert row["fail_conf"] == 0.7 and row["ai_verdict"] == "REVIEW"
-
-
-def _jpeg_b64() -> str:
-    import base64
-
-    import cv2
-    import numpy as np
-
-    ok, buf = cv2.imencode(".jpg", np.zeros((50, 50, 3), dtype=np.uint8))
-    assert ok
-    return base64.b64encode(buf.tobytes()).decode("ascii")
 
 
 def test_resolve_review_flow(client, db):
@@ -269,7 +299,10 @@ def test_concurrent_starts_create_one_run(worker, db):
     def go():
         with app.test_client() as c:
             codes.append(
-                c.post("/api/detection/start", json={"batch_id": "B", "tile_size": "1"}).status_code
+                c.post(
+                    "/api/detection/start",
+                    json={"batch_id": "B", "tile_size": "1", "operator": "Nimal"},
+                ).status_code
             )
 
     threads = [threading.Thread(target=go) for _ in range(4)]

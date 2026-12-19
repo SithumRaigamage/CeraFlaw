@@ -80,6 +80,17 @@ New stories use a new epic, **25. Verdict integrity and traceability** (CF-25xx)
 | V12 | Run interrupted (crash, power loss, camera lost). | Status **INCOMPLETE**, no verdict, counts so far kept. |
 | V13 | iPhone HEIC photo, EXIF rotation, image over 20 MB. | Accept HEIC/JPEG/PNG, apply EXIF orientation, reject over the limit with a clear message. |
 | V14 | Demo video, sample tile or training mode. | Saved with `is_demo = true`, excluded from KPIs and exports by default. |
+| V15 | Confidence exactly at `review_conf` (0.40). | A non-crack at 0.40 counts as review-level: one is REVIEW, two are FAIL; below 0.40 is ignored for the verdict. |
+| V16 | Thresholds or model change while a line run is in progress. | The run keeps the thresholds and model recorded at start; the final verdict uses those saved values. |
+| V17 | A line run stops after zero frames were processed. | Status INCOMPLETE, never PASS. |
+| V18 | Model fails to load or classes do not match. | Error with no verdict; nothing saved; never PASS. |
+| V19 | A crack appears in several frames with different confidences. | The tracker keeps one defect and the highest confidence seen. |
+| V20 | One defect splits into two same-class boxes with IoU 0.3 to 0.5. | Merge same-class boxes with IoU >= 0.3 or containment. |
+| V21 | A REVIEW resolved PASS gets new evidence on the same batch. | Resolution stays, batch disposition is recalculated, supervisor can reopen with a reason. |
+| V22 | Corrupt, unreadable, animated or very small (< 320 px) image upload. | RETAKE or 400 with a plain message; nothing saved. |
+| V23 | Old row from before the `is_demo` column existed. | Unknown old source is treated as production; a supervisor can mark a demo row. |
+| V24 | A run is taken over at shift change. | Final verdict uses start thresholds for the whole run; operator change time is stored. |
+| V25 | A supervisor must accept a photo the quality gate rejected (for example dark glaze). | Supervisor-only override with reason, who, when and original gate reason recorded. Never silent. |
 
 ### 2.2 Shift handoffs
 
@@ -93,6 +104,13 @@ New stories use a new epic, **25. Verdict integrity and traceability** (CF-25xx)
 | S6 | Nobody records who ran an inspection. | Operator name is required at shift start (typed until sign-in exists). |
 | S7 | Handoff is skipped. | A shift summary is still generated automatically at shift end; acknowledgement is optional in MVP+. |
 | S8 | Shift times change (overtime, holidays). | Records keep the shift name they were tagged with; changing the calendar does not re-tag history. |
+| S9 | One run spans two or three shifts. | Run belongs to its start shift; later handoffs show it as a carry-over. |
+| S10 | Open REVIEWs are older than the last shift. | Shown on every handoff until resolved, with age in shifts. |
+| S11 | A shift has no inspections. | Handoff shows "No inspections this shift" with shift name and dates. |
+| S12 | Handoff is viewed offline or after a restart. | Built from stored records on any device; no live event needed. |
+| S13 | Operator name is missing or changed mid-shift. | Name required before shift start; change requires new name and logs time; old records keep the old name. |
+| S14 | Station clock drifts or daylight saving jumps. | Warn when clock differs by more than a few minutes; shifts use configured time zone and stored shift names. |
+| S15 | Notes have no author or a safety issue is left open. | Notes store author and time; "carry over" flag keeps an unresolved note on later handoffs. |
 
 ### 2.3 Batch traceability
 
@@ -106,6 +124,13 @@ New stories use a new epic, **25. Verdict integrity and traceability** (CF-25xx)
 | B6 | Records deleted. | Soft delete with reason; hard "clear all" removed from the normal UI. |
 | B7 | More than 500 records. | Paginate; batch search hits the whole database. |
 | B8 | Evidence for a customer complaint months later. | Annotated image saved with each spot-check; model version and thresholds stored with each record. |
+| B9 | Non-breaking spaces, zero-width characters or tabs in a pasted batch ID. | Remove all whitespace and invisible characters, trim, upper-case, collapse inner spaces. |
+| B10 | Old rows saved before normalisation (`b-001` and `B-001` both exist). | Do not rewrite automatically; search matches both; supervisor merge is logged. |
+| B11 | A batch has records from several lines, stations, shifts or days. | Batch view groups them; disposition covers all of them. |
+| B12 | A new record is added to a finished or shipped batch. | Allowed; disposition recalculated and change logged. |
+| B13 | A batch has only demo or soft-deleted records. | Excluded from counts; batch view shows "No production records", not PASS. |
+| B14 | Batch ID has `/`, `..`, quotes or is too long. | Reject on input; encode and validate on the server. |
+| B15 | An exported report is used months later in a claim. | Report includes record IDs, rule version, model name and checksum, and export time. |
 
 ---
 

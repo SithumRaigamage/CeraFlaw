@@ -51,10 +51,16 @@ class DetectionWorker:
         self._progress_interval = progress_interval
         self.on_progress: ProgressFn | None = None
         self.error: str | None = None
+        self._frames_processed = 0
 
     @property
     def running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
+
+    @property
+    def frames_processed(self) -> int:
+        """Number of frames inspected in the current run (rule V17)."""
+        return self._frames_processed
 
     @property
     def counts(self) -> dict[str, int]:
@@ -88,6 +94,7 @@ class DetectionWorker:
             self._counts = dict(ZERO_COUNTS)
             self._crack_confidences = []
             self._latest_jpeg = None
+        self._frames_processed = 0
         self.error = None
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, name="detection", daemon=True)
@@ -133,6 +140,7 @@ class DetectionWorker:
                     log.info("Video source ended")
                     break
                 annotated = self._counter.process_frame(frame)
+                self._frames_processed += 1
                 self._snapshot(annotated)
                 if self.show_window:
                     cv2.imshow("CeraFlaw", annotated)
