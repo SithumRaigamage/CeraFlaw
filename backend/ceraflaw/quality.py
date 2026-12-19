@@ -8,7 +8,15 @@ import cv2
 import numpy as np
 
 MIN_SIDE = 320
-MIN_BLUR = 80.0
+# Variance of the Laplacian, measured at up to BLUR_MAX_SIDE px on the long side.
+# Calibrated on real phone photos of plain matte tiles (sharp: 25-67) against the
+# same photos blurred (Gaussian sigma 3+ or 40 px motion blur: below 4). Plain tiles
+# have little texture, so this must stay well under the values sharp, busy scenes give.
+MIN_BLUR = 10.0
+BLUR_MAX_SIDE = 2400
+# The one-tile check runs on a copy at this long side, so a phone photo gives the
+# same edge density as the small images the thresholds below were tuned on.
+TILE_ANALYSIS_SIDE = 640
 MIN_BRIGHTNESS = 30.0
 MAX_BRIGHTNESS = 235.0
 MAX_SATURATED_FRACTION = 0.50
@@ -43,7 +51,7 @@ def assess_photo(frame: np.ndarray) -> PhotoQuality:
         return PhotoQuality(False, f"Photo is too small (minimum {MIN_SIDE} px per side)")
 
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.ndim == 3 else frame
-    blur_score = round(float(cv2.Laplacian(gray, cv2.CV_64F).var()), 2)
+    blur_score = round(float(cv2.Laplacian(_fit(gray, BLUR_MAX_SIDE), cv2.CV_64F).var()), 2)
     mean = round(float(gray.mean()), 2)
     if mean < MIN_BRIGHTNESS:
         return PhotoQuality(False, "Photo is too dark", blur_score, mean)
@@ -53,10 +61,11 @@ def assess_photo(frame: np.ndarray) -> PhotoQuality:
     if blur_score < MIN_BLUR:
         return PhotoQuality(False, "Photo is blurred (hold steady and retake)", blur_score, mean)
 
-    edges = cv2.Canny(gray, 50, 150)
+    small = _fit(gray, TILE_ANALYSIS_SIDE)
+    edges = cv2.Canny(small, 50, 150)
     edges = cv2.dilate(edges, np.ones((5, 5), np.uint8), iterations=1)
     contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    total = float(height * width)
+    total = float(small.shape[0] * small.shape[1])
     large = [
         cv2.contourArea(c) for c in contours if cv2.contourArea(c) >= MIN_TILE_FRACTION * total
     ]
@@ -72,3 +81,13 @@ def assess_photo(frame: np.ndarray) -> PhotoQuality:
             False, "More than one tile in photo: use one tile per photo", blur_score, mean, tiles
         )
     return PhotoQuality(True, None, blur_score, mean, tiles)
+
+
+def _fit(gray: np.ndarray, max_side: int) -> np.ndarray:
+    """Downscale so the long side is at most [max_side]; never upscale."""
+    height, width = gray.shape[:2]
+    scale = max_side / max(height, width)
+    if scale >= 1:
+        return gray
+    size = (max(1, round(width * scale)), max(1, round(height * scale)))
+    return cv2.resize(gray, size, interpolation=cv2.INTER_AREA)

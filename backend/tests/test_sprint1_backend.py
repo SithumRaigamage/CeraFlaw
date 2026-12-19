@@ -16,7 +16,7 @@ from ceraflaw.batches import normalize_batch_id, validate_batch_id
 from ceraflaw.config import Config
 from ceraflaw.db import Database
 from ceraflaw.detector import DefectCounter
-from ceraflaw.quality import assess_photo
+from ceraflaw.quality import MIN_BLUR, assess_photo
 from ceraflaw.shifts import (
     DEFAULT_SHIFTS,
     parse_shifts,
@@ -113,6 +113,51 @@ def test_quality_gate_rejects_bad_photos_with_nothing_saved(client, db):
         assert body["inspection_id"] is None and body["saved"] is False, name
         assert body["reason"], name
     assert db.list_inspections(include_demo=True, include_deleted=True) == []
+
+
+def _phone_tile_photo(seed: int = 11) -> np.ndarray:
+    """A sharp phone photo of a plain matte tile: 1600x2133 like the app's camera
+    upload, low-contrast mottling, sensor grain, a chip, and grout lines that run
+    off the frame so no closed tile outline is visible."""
+    width, height = 1600, 2133
+    rng = np.random.default_rng(seed)
+    mottle = cv2.GaussianBlur(rng.normal(0, 1, (height, width)), (0, 0), 25)
+    mottle = mottle / (np.abs(mottle).max() + 1e-9) * 18
+    gray = 150 + mottle + rng.normal(0, 5, (height, width))
+    for y in (90, height - 110):
+        gray[y : y + 10, :] = 55
+    gray[:, width - 40 : width - 30] = 55
+    cv2.circle(gray, (1150, 700), 22, 40, -1)
+    gray = cv2.GaussianBlur(np.clip(gray, 0, 255).astype(np.uint8), (0, 0), 0.8)
+    ok, buf = cv2.imencode(
+        ".jpg", cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90]
+    )
+    assert ok
+    return cv2.imdecode(buf, cv2.IMREAD_COLOR)
+
+
+def test_sharp_plain_tile_phone_photo_is_not_retake(client, db):
+    """Regression: every real phone photo of a plain tile came back RETAKE
+    ("blurred") because the blur limit was tuned on small, busy test images."""
+    photo = _phone_tile_photo()
+    quality = assess_photo(photo)
+    assert quality.ok is True, quality.reason
+    assert quality.tiles == 1
+    assert quality.blur_score >= MIN_BLUR
+
+    body = _spot(client, _b64(photo)).json
+    assert body["verdict"] != "RETAKE"
+    assert body["quality"]["ok"] is True
+
+
+def test_blurred_phone_photo_is_still_retake():
+    photo = _phone_tile_photo()
+    kernel = np.zeros((40, 40))
+    kernel[20, :] = 1 / 40
+    for blurred in (cv2.GaussianBlur(photo, (0, 0), 3), cv2.filter2D(photo, -1, kernel)):
+        quality = assess_photo(blurred)
+        assert quality.ok is False
+        assert "blurred" in (quality.reason or "")
 
 
 def test_valid_photo_saves_evidence_image_and_traceability(client, db):
