@@ -52,6 +52,17 @@ class Thresholds {
         customised: customised,
       );
 
+  /// Editable fields that differ from [other], for a partial update. Sending
+  /// only these keeps untouched values following the server defaults.
+  Map<String, dynamic> changesFrom(Thresholds other) {
+    final mine = toJson();
+    final theirs = other.toJson();
+    return {
+      for (final e in mine.entries)
+        if (theirs[e.key] != e.value) e.key: e.value,
+    };
+  }
+
   /// Editable fields only; the backend rejects unknown keys.
   Map<String, dynamic> toJson() => {
         'detection': detection,

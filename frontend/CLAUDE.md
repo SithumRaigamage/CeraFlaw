@@ -10,9 +10,9 @@ Flutter stable (3.47+), Dart SDK >=3.5. Targets macOS, Windows, Linux today; iOS
 | `lib/src/app.dart` | `MaterialApp`, light/dark themes from a seed colour, rebuilds `CeraFlawApi` when the backend URL changes. |
 | `lib/src/app_scope.dart` | `AppScope` InheritedWidget: `api`, `settings`, `notes`. Get services with `AppScope.of(context)`. |
 | `lib/src/api/ceraflaw_api.dart` | Typed REST client; 5 s timeout; throws `ApiException(message, statusCode)` with the backend's `error` text. |
-| `lib/src/models/` | `DetectionStatus`, `DefectCounts`, `Inspection`, `Note` with `fromJson`. |
+| `lib/src/models/` | `DetectionStatus`, `DefectCounts`, `Inspection`, `AnalyticsSummary`, `SpotCheckResult`, `Thresholds`, `Note` with `fromJson`. |
 | `lib/src/services/` | `SettingsController` (shared_preferences), `NotesRepository` (JSON in app support dir). |
-| `lib/src/screens/` | One file per screen: home, start, detection, history, notes, settings, manual. |
+| `lib/src/screens/` | One file per screen: app shell, dashboard, inspect hub, detection, history, more, thresholds, notes, settings, manual (home and start are legacy). |
 | `lib/src/widgets/` | `BackendStatus`, `MenuTile`. |
 | `assets/manual.md` | In-app user manual (end-user facing; keep it in plain language). |
 

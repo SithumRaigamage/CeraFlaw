@@ -159,6 +159,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
       );
     } on ApiException catch (e) {
       if (!mounted) return;
+      if (e.statusCode == 409 || e.statusCode == 404) {
+        // Someone else resolved or removed it; the open detail is stale.
+        Navigator.of(context).pop();
+        _reload();
+      }
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(

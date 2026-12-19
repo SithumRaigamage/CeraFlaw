@@ -362,10 +362,13 @@ class _LiveVerdict extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      limit == null
-                          ? 'This run will FAIL. Check the line now.'
-                          : 'This run will FAIL: the limit of $limit counted '
-                              'defects is reached. Check the line now.',
+                      limit != null && status.counts.total >= limit
+                          ? 'This run will FAIL: the limit of $limit counted '
+                              'defects is reached. Check the line now.'
+                          : status.counts.lineCrack > 0
+                              ? 'This run will FAIL: a crack was confirmed. '
+                                  'Check the line now.'
+                              : 'This run will FAIL. Check the line now.',
                       style: TextStyle(
                           color: cs.onErrorContainer,
                           fontWeight: FontWeight.w700),

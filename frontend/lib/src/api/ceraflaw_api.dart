@@ -142,12 +142,13 @@ class CeraFlawApi {
     return Thresholds.fromJson(_json(r));
   }
 
-  /// Saves verdict thresholds. Fails with 409 while a run is in progress.
-  Future<Thresholds> updateThresholds(Thresholds value) async {
+  /// Saves only the given threshold fields (see [Thresholds.changesFrom]).
+  /// Fails with 409 while a run is in progress.
+  Future<Thresholds> updateThresholds(Map<String, dynamic> changes) async {
     final r = await _send(_client.put(
       _uri('/api/settings/thresholds'),
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode(value.toJson()),
+      body: jsonEncode(changes),
     ));
     return Thresholds.fromJson(_json(r));
   }

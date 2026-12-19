@@ -27,6 +27,7 @@ class FakeBackend {
   int? openRunId;
   Map<String, dynamic> thresholds = Map.of(defaultThresholds);
   bool thresholdsCustomised = false;
+  Map<String, dynamic>? lastThresholdsBody;
 
   static const defaultThresholds = <String, dynamic>{
     'detection': 0.25,
@@ -42,6 +43,10 @@ class FakeBackend {
   /// Interim line-run rule from ADR 0010.
   String get _lineVerdict {
     if (_total == 0) return 'PASS';
+    if (thresholds['crack_always_fails'] == true &&
+        (counts['line_crack_count'] ?? 0) > 0) {
+      return 'FAIL';
+    }
     if (_total >= (thresholds['run_fail_defects'] as int)) return 'FAIL';
     return 'REVIEW';
   }
@@ -354,6 +359,7 @@ class FakeBackend {
               409);
         }
         final body = (jsonDecode(request.body) as Map).cast<String, dynamic>();
+        lastThresholdsBody = body;
         final next = {...thresholds, ...body};
         final d = (next['detection'] as num).toDouble();
         final r = (next['review'] as num).toDouble();

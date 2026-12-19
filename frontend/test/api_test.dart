@@ -122,13 +122,14 @@ void main() {
     expect(t.fail, 0.6);
     expect(t.customised, isFalse);
 
-    final updated = await api.updateThresholds(t.copyWith(fail: 0.7));
+    final updated =
+        await api.updateThresholds(t.copyWith(fail: 0.7).changesFrom(t));
     expect(updated.fail, 0.7);
     expect(updated.customised, isTrue);
 
     await api.startDetection(batchId: 'B3', tileSize: '60x60');
     expect(
-      () => api.updateThresholds(updated.copyWith(review: 0.5)),
+      () => api.updateThresholds({'review': 0.5}),
       throwsA(
           isA<ApiException>().having((e) => e.statusCode, 'statusCode', 409)),
     );
@@ -151,5 +152,7 @@ void main() {
           'run_fail_defects'
         ]));
     expect(t.copyWith(review: 0.7).isValid, isFalse);
+    expect(t.copyWith(fail: 0.7).changesFrom(t), {'fail': 0.7});
+    expect(t.changesFrom(t), isEmpty);
   });
 }

@@ -69,7 +69,8 @@ class _ThresholdsScreenState extends State<ThresholdsScreen> {
 
   Future<void> _save() {
     final api = AppScope.of(context).api;
-    return _run(() => api.updateThresholds(_draft!), 'Thresholds saved');
+    final changes = _draft!.changesFrom(_saved!);
+    return _run(() => api.updateThresholds(changes), 'Thresholds saved');
   }
 
   Future<void> _reset() async {
@@ -130,7 +131,7 @@ class _ThresholdsScreenState extends State<ThresholdsScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     final saved = _saved!;
-    final changed = draft.toJson().toString() != saved.toJson().toString();
+    final changed = draft.changesFrom(saved).isNotEmpty;
     final textTheme = Theme.of(context).textTheme;
 
     return Center(

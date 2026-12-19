@@ -101,6 +101,36 @@ void main() {
     });
   }
 
+  testWidgets('resolving an already-resolved REVIEW shows the error',
+      (tester) async {
+    final backend = FakeBackend()
+      ..history.add(historyRow(id: 1, batchId: 'R-1', verdict: 'REVIEW'));
+    await pumpApp(tester, backend: backend);
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('R-1'));
+    await tester.pumpAndSettle();
+
+    // Someone else resolves it while the detail is open.
+    backend.history.first['verdict'] = 'FAIL';
+    await tester.tap(find.byKey(const ValueKey('resolve-pass')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('resolve-reason')), 'Looks fine');
+    await tester.enterText(find.byKey(const ValueKey('resolve-name')), 'Ana');
+    await tester.tap(find.byKey(const ValueKey('resolve-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not resolve'), findsOneWidget);
+    expect(find.text('Only an open REVIEW can be resolved'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    // The stale detail closed and the list reloaded with the new verdict.
+    expect(find.byKey(const ValueKey('inspection-detail')), findsNothing);
+    expect(find.text('Needs a decision'), findsNothing);
+    expect(backend.history.first['verdict'], 'FAIL');
+  });
+
   testWidgets('incomplete runs have their own filter and banner',
       (tester) async {
     final backend = FakeBackend()
@@ -166,6 +196,29 @@ void main() {
     expect(find.text('Batch LINE-A-01 saved: FAIL'), findsOneWidget);
   });
 
+  testWidgets('crack alert names the crack, not the defect limit',
+      (tester) async {
+    final backend = FakeBackend()..thresholds['crack_always_fails'] = true;
+    await pumpApp(tester, backend: backend, size: phoneSize);
+    await tester.tap(find.text('Inspect'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Live Line Station'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Line Inspection'));
+    await tester.pump();
+    await tester.pump();
+    backend.counts = {
+      'edge_chipping_count': 0,
+      'surface_defect_count': 0,
+      'line_crack_count': 1,
+    };
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('live-alert')), findsOneWidget);
+    expect(find.textContaining('a crack was confirmed'), findsOneWidget);
+    expect(find.textContaining('limit of'), findsNothing);
+  });
+
   group('thresholds screen', () {
     Future<void> open(WidgetTester tester) async {
       await tester.tap(find.text('More'));
@@ -204,6 +257,9 @@ void main() {
       await tapButton('thresholds-save');
 
       expect(backend.thresholds['run_fail_defects'], 3);
+      // Only the changed fields are sent.
+      expect(backend.lastThresholdsBody?.keys,
+          unorderedEquals(['run_fail_defects', 'crack_always_fails']));
       expect(backend.thresholds['crack_always_fails'], isTrue);
       expect(find.text('Thresholds saved'), findsOneWidget);
       expect(find.text('Custom'), findsOneWidget);
