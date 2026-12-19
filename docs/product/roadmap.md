@@ -29,7 +29,21 @@ storage, Docker image, CI and tagged multi-platform releases.
 - Link notes to inspections (CF-603)
 - Defect trend charts (CF-507)
 
-## 2.0 candidates
+## 2.x: mobile-first product
+
+The full plan is in [v2 recommendations](v2-recommendations.md) and the 121 stories
+in the [2.0 backlog](backlog-v2.md). In short:
+
+| Release | Theme |
+|---|---|
+| 1.5 | Dataset and model foundation (epics 14, 15, start of 16) |
+| 2.0 | Mobile app MVP: phone as line remote, accounts, cloud sync, alerts, redesigned core UI (epics 11, 13, 17, 19) |
+| 2.1 | On-device inspection with the phone camera (epic 12) |
+| 2.2 | Reports, analytics and evidence (epic 18) |
+| 2.3 | Integrations and multi-site fleet management (epics 20, 21) |
+| Ongoing | Security, reliability, localisation (epics 22, 23, 24) |
+
+## Earlier 2.0 candidates (now covered by the backlog)
 
 - API key authentication for shared networks (CF-1008)
 - Multiple cameras or lines per backend
