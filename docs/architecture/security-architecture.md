@@ -38,21 +38,23 @@ flowchart LR
 
 | Threat | Vector | Mitigation Implemented / Required |
 |---|---|---|
-| **Tampering / Path Traversal** | Malicious `model` name in `POST /api/models/select` (e.g. `../../etc/passwd`) | `candidate = (models_dir / name).resolve()` verified against `models_dir.resolve()` and `.is_file()` before loading. |
+| **Tampering / Path Traversal** | Malicious `model` name in `POST /api/models/select` (e.g. `../../etc/passwd`) | The name must equal its own basename and contain no `..`, NUL or separator; `candidate = (models_dir / name).resolve()` is then verified against `models_dir.resolve()` and `.is_file()` before loading. |
 | **Injection (SQLi)** | Crafted `batch_id` or `tile_size` strings | All SQLite operations in `Database` use `?` parameterized queries; zero string interpolation of user values. |
-| **Denial of Service (DoS)** | Oversized or corrupt image payloads to `POST /api/inspect/image` | Flask `MAX_CONTENT_LENGTH` rejects bodies over `CERAFLAW_MAX_UPLOAD_MB` (default 20) with a JSON `413` before decoding; decode via `cv2.imdecode` with null check (returns `400`); client resizes uploads to max `1600 px`. Inference is serialised by a lock, so parallel uploads queue instead of loading extra model copies. Each open `/api/detection/stream` holds one of Waitress's 8 threads; a reverse proxy should cap concurrent streams. |
+| **Denial of Service (DoS)** | Oversized or corrupt image payloads to `POST /api/inspect/image` | Flask `MAX_CONTENT_LENGTH` rejects bodies over `CERAFLAW_MAX_UPLOAD_MB` (default 20) with a JSON `413` before decoding; `decode_image_bytes` also rejects payloads over the configured limit and images over `MAX_IMAGE_PIXELS` (40 million) pixels before conversion; decode via `cv2.imdecode` with null check (returns `400`); client resizes uploads to max `1600 px`. Inference is serialised by a lock, so parallel uploads queue instead of loading extra model copies. Each open `/api/detection/stream` holds one of Waitress's 8 threads; a reverse proxy should cap concurrent streams. |
 | **State Corruption / Race** | Switching models or starting a second run while `DetectionWorker` is active | Start, stop, model switch and threshold changes run under one `RLock` in `app.py`, so concurrent requests cannot create two runs (tested); `409 Conflict` on double-start, model-switch or threshold change during a run; `Database` uses `threading.Lock`; the worker publishes counts as snapshots under its own lock. |
 | **Information Disclosure** | Stack traces or internal paths leaked on API failure | Controlled JSON `{"error": "..."}` responses, including global handlers for 404/405/413 and unhandled exceptions (generic "Internal server error"; stack trace logged server-side via `logging`). |
 | **Tampering with verdict rules** | `PUT /api/settings/thresholds` raising `fail` so defects pass, or `POST /api/inspections/{id}/resolve` overriding a REVIEW | Values validated together (`0 < detection <= review <= fail <= 1`) and logged; every record stores the thresholds, rule version and model SHA-256 used, and a resolution never changes `ai_verdict`, so tampering stays visible in history and CSV exports. `resolved_by` is self-declared until API keys / sign-in exist (CF-2509), so these routes inherit the LAN-exposure risk below. |
-| **Spoofing / LAN Exposure** | Unauthenticated API when bound to `0.0.0.0` for mobile LAN access | Intended for trusted factory/office VLANs. The iOS app allows plain HTTP only to local-network hosts (`NSAllowsLocalNetworking` in `Info.plist`); HTTPS rules for internet hosts are unchanged. For multi-site or public networks, place behind TLS + token auth (API Gateway / reverse proxy). |
+| **Spoofing / LAN Exposure** | Unauthenticated API when bound to `0.0.0.0` for mobile LAN access | Intended for trusted factory/office VLANs. The iOS app allows plain HTTP only to local-network hosts (`NSAllowsLocalNetworking` in `Info.plist`); HTTPS rules for internet hosts are unchanged. When `CERAFLAW_API_KEY` is set, `OPTIONS` preflight requests are exempt so CORS keeps working for web clients. The backend logs a warning when it binds to a non-localhost host without an API key or with open CORS. For multi-site or public networks, place behind TLS + token auth (API Gateway / reverse proxy). |
 
 ---
 
 ## 3. Mobile & Client Security Controls
 
 - **iOS Permissions:** `NSCameraUsageDescription` and `NSPhotoLibraryUsageDescription` declared in `Info.plist` with least-privilege purpose strings.
+- **Android Permissions:** only `INTERNET` is declared; photo capture and gallery access go through the system picker, so no `CAMERA` or storage permission is required.
 - **No Arbitrary Process Termination on Mobile/Web:** Removed `dart:io` `exit(0)` from primary navigation so mobile OS lifecycle and browser sandboxes are respected.
 - **Offline Resilience:** `CeraFlawApi` enforces a `5s` request timeout and surfaces clean `ApiException` messages without crashing the UI.
+- **Secure Storage:** the station API key is stored with `flutter_secure_storage` (OS keychain / keystore) on mobile and desktop when available, instead of plain preferences.
 
 ---
 

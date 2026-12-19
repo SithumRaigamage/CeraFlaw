@@ -277,6 +277,44 @@ def test_oversized_upload_is_413_json(db):
     assert "1 MB" in r.json["error"]
 
 
+def test_decode_image_bytes_rejects_oversized_payload():
+    from ceraflaw.app import decode_image_bytes
+
+    oversized = b"\x00" * (21 * 1024 * 1024)
+    assert decode_image_bytes(oversized) is None
+
+
+def test_model_select_rejects_path_traversal(tmp_path):
+    models_dir = tmp_path / "models"
+    models_dir.mkdir()
+    (models_dir / "model_n.pt").write_bytes(b"n")
+    cfg = Config(model_path=models_dir / "model_n.pt", db_path=tmp_path / "t.db")
+    from ceraflaw.db import Database
+
+    db = Database(tmp_path / "t.db")
+    client = create_app(cfg, db=db).test_client()
+    for bad in ("../../etc/passwd", "/etc/passwd", "subdir/model.pt", "..\\x.pt"):
+        r = client.post("/api/models/select", json={"model": bad})
+        assert r.status_code in (400, 404), (bad, r.status_code)
+    # active model unchanged
+    assert client.get("/api/models").json["active_model"] == "model_n.pt"
+
+
+def test_preflight_options_allowed_with_api_key(db):
+    cfg = Config(api_key="s3cret", cors_origins="http://localhost:3000")
+    client = create_app(cfg, worker=FakeWorker(), db=db, predictor=lambda _f: []).test_client()
+    r = client.options(
+        "/api/history",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "X-API-Key",
+        },
+    )
+    assert r.status_code in (200, 204)
+    assert r.headers.get("Access-Control-Allow-Origin") == "http://localhost:3000"
+
+
 def test_unknown_route_and_method_return_json(client):
     r = client.get("/api/nope")
     assert r.status_code == 404 and "error" in r.json

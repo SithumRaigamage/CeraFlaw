@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'src/app.dart';
@@ -9,6 +10,8 @@ Future<void> main() async {
   // Paint the branded launch screen at once, then swap in the app when
   // settings are ready.
   runApp(const LaunchScreen());
-  final settings = await SettingsController.load();
+  final settings = await SettingsController.load(
+    secureStorage: const FlutterSecureStorage(),
+  );
   runApp(CeraFlawApp(settings: settings));
 }

@@ -63,6 +63,8 @@ MODEL_DESCRIPTIONS: dict[str, str] = {
 THRESHOLDS_KEY = "thresholds"
 ALERTS_KEY = "alerts"
 MAX_PAGE = 1000
+MAX_IMAGE_PIXELS = 40_000_000
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 ZERO_COUNTS = {"edge_chipping_count": 0, "surface_defect_count": 0, "line_crack_count": 0}
 
 _sha_cache: dict[tuple[str, int, int], str] = {}
@@ -188,10 +190,31 @@ def _raw_image_from_request() -> bytes | None:
     return raw or None
 
 
-def decode_image_bytes(raw: bytes) -> np.ndarray | None:
-    """Decode JPEG, PNG or HEIC and apply EXIF orientation (rules V13, V22)."""
+def _csv_cell(value: object) -> object:
+    """Neutralise spreadsheet formula injection in exported CSV text cells."""
+    if isinstance(value, str) and value.startswith(_CSV_FORMULA_PREFIXES):
+        return f"'{value}"
+    return value
+
+
+def decode_image_bytes(
+    raw: bytes, *, max_bytes: int | None = None
+) -> np.ndarray | None:
+    """Decode JPEG, PNG or HEIC and apply EXIF orientation (rules V13, V22).
+
+    ``max_bytes`` caps the decoded payload so a single request cannot force the
+    backend to hold an arbitrarily large blob in memory (DoS guard).
+    """
+    if max_bytes is None:
+        max_bytes = 20 * 1024 * 1024
+    if len(raw) > max_bytes:
+        log.warning("Rejected oversized image payload: %d bytes", len(raw))
+        return None
     try:
         with Image.open(io.BytesIO(raw)) as img:
+            if img.width * img.height > MAX_IMAGE_PIXELS:
+                log.warning("Rejected oversized image: %dx%d pixels", img.width, img.height)
+                return None
             img = ImageOps.exif_transpose(img)
             rgb = img.convert("RGB")
             frame = cv2.cvtColor(np.array(rgb), cv2.COLOR_RGB2BGR)
@@ -201,14 +224,12 @@ def decode_image_bytes(raw: bytes) -> np.ndarray | None:
     try:  # fall back to OpenCV for formats Pillow cannot open
         buf = np.frombuffer(raw, dtype=np.uint8)
         frame = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+        if frame is not None and frame.shape[0] * frame.shape[1] > MAX_IMAGE_PIXELS:
+            log.warning("Rejected oversized image: %dx%d pixels", frame.shape[1], frame.shape[0])
+            return None
         return frame if frame is not None and frame.size else None
     except Exception:
         return None
-
-
-def _decode_image_from_request() -> np.ndarray | None:
-    raw = _raw_image_from_request()
-    return decode_image_bytes(raw) if raw else None
 
 
 def _bool_arg(name: str, default: bool = False) -> bool:
@@ -274,7 +295,28 @@ def create_app(
 
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = config.max_upload_mb * 1024 * 1024
-    CORS(app)
+    raw_origins = config.cors_origins.strip()
+    origins: str | list[str] = (
+        "*"
+        if not raw_origins or raw_origins == "*"
+        else [o.strip() for o in raw_origins.split(",") if o.strip()]
+    )
+    CORS(app, origins=origins)
+    if config.host not in {"127.0.0.1", "localhost", "::1"} and not config.api_key:
+        log.warning(
+            "Binding to non-localhost host %r without CERAFLAW_API_KEY; "
+            "set CERAFLAW_API_KEY and use TLS for untrusted networks",
+            config.host,
+        )
+    if (
+        config.host not in {"127.0.0.1", "localhost", "::1"}
+        and (not config.cors_origins or config.cors_origins.strip() in {"", "*"})
+    ):
+        log.warning(
+            "CORS is open to all origins on a non-localhost host %r; "
+            "set CERAFLAW_CORS_ORIGINS to the app origins",
+            config.host,
+        )
     state: dict[str, object] = {
         "inspection_id": None,
         "batch_id": None,
@@ -301,6 +343,8 @@ def create_app(
 
     @app.before_request
     def require_api_key():
+        if request.method == "OPTIONS":
+            return None
         if not config.api_key or not request.path.startswith("/api/"):
             return None
         if request.path == "/api/health":
@@ -309,6 +353,13 @@ def create_app(
         if not hmac.compare_digest(supplied, config.api_key):
             return error("API key required (X-API-Key)", 401)
         return None
+
+    @app.after_request
+    def security_headers(response: Response) -> Response:
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        return response
 
     @app.errorhandler(HTTPException)
     def http_error(exc: HTTPException):
@@ -585,7 +636,12 @@ def create_app(
 
     @app.post("/api/inspect/image")
     def api_inspect_image():
-        frame = _decode_image_from_request()
+        raw = _raw_image_from_request()
+        frame = (
+            decode_image_bytes(raw, max_bytes=config.max_upload_mb * 1024 * 1024)
+            if raw
+            else None
+        )
         if frame is None:
             return error("A valid JPEG, PNG or HEIC image is required", 400)
 
@@ -723,14 +779,18 @@ def create_app(
     def api_select_model():
         body = request.get_json(silent=True) or {}
         name = str(body.get("model", "")).strip()
-        if not name:
+        if not name or name != Path(name).name or ".." in name or "\x00" in name:
             return error("model is required", 400)
         with run_lock:
             if active_worker.running or state["inspection_id"] is not None:
                 return error("Cannot switch model while detection is running", 409)
             models_dir = Path(state["model_path"]).parent  # type: ignore[arg-type]
             candidate = (models_dir / name).resolve()
-            if candidate.parent != models_dir.resolve() or not candidate.is_file():
+            if (
+                candidate.parent != models_dir.resolve()
+                or candidate.suffix.lower() != ".pt"
+                or not candidate.is_file()
+            ):
                 return error(f"Model '{name}' not found", 404)
             with predict_lock:
                 state["model_path"] = candidate
@@ -1207,29 +1267,32 @@ def create_app(
             total = r["edge_chipping_count"] + r["surface_defect_count"] + r["line_crack_count"]
             writer.writerow(
                 [
-                    r["id"],
-                    r["batch_id"],
-                    r["tile_size"],
-                    r.get("source_type", "line"),
-                    r.get("verdict", ""),
-                    r.get("status") or "",
-                    r.get("ai_verdict") or "",
-                    r.get("final_verdict") or "",
-                    r.get("rule_version") or "",
-                    r.get("model_name") or "",
-                    r.get("operator") or "",
-                    r.get("station") or "",
-                    r.get("shift") or "",
-                    r.get("shift_date") or "",
-                    int(r.get("is_demo") or 0),
-                    r["started_at"],
-                    r.get("ended_at") or "",
-                    r["edge_chipping_count"],
-                    r["surface_defect_count"],
-                    r["line_crack_count"],
-                    total,
-                    r.get("resolved_by") or "",
-                    r.get("resolution_reason") or "",
+                    _csv_cell(v)
+                    for v in (
+                        r["id"],
+                        r["batch_id"],
+                        r["tile_size"],
+                        r.get("source_type", "line"),
+                        r.get("verdict", ""),
+                        r.get("status") or "",
+                        r.get("ai_verdict") or "",
+                        r.get("final_verdict") or "",
+                        r.get("rule_version") or "",
+                        r.get("model_name") or "",
+                        r.get("operator") or "",
+                        r.get("station") or "",
+                        r.get("shift") or "",
+                        r.get("shift_date") or "",
+                        int(r.get("is_demo") or 0),
+                        r["started_at"],
+                        r.get("ended_at") or "",
+                        r["edge_chipping_count"],
+                        r["surface_defect_count"],
+                        r["line_crack_count"],
+                        total,
+                        r.get("resolved_by") or "",
+                        r.get("resolution_reason") or "",
+                    )
                 ]
             )
         return buf.getvalue()

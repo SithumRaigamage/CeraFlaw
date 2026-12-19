@@ -67,6 +67,7 @@ class Config:
     )
     batch_pattern: str = field(default_factory=lambda: _env("BATCH_PATTERN", ""))
     api_key: str = field(default_factory=lambda: _env("API_KEY", ""))
+    cors_origins: str = field(default_factory=lambda: _env("CORS_ORIGINS", "*"))
     allow_purge: bool = field(default_factory=lambda: _flag("ALLOW_PURGE"))
     frame_width: int = 1024
     frame_height: int = 768
