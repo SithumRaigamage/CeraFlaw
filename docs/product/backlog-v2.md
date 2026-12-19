@@ -419,7 +419,7 @@ Build a large, well-labelled, versioned dataset that keeps growing from real use
 
 **As a** ML engineer, **I want** an agreed list of defect classes with definitions and examples, **so that** everyone labels the same way.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Partial
 
 - Then a labelling guide shows each class with a definition, 3+ positive and negative examples, box rules and a severity scale.
 - QC staff sign off the taxonomy before relabelling starts.
@@ -469,7 +469,7 @@ Build a large, well-labelled, versioned dataset that keeps growing from real use
 
 **As a** ML engineer, **I want** a test set that is never used for training, **so that** model comparisons are fair.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Partial
 
 - Then the test set is stored separately, covers every tile family and class, and the training pipeline refuses to train on it.
 
@@ -493,7 +493,7 @@ Build a large, well-labelled, versioned dataset that keeps growing from real use
 
 **As a** ML engineer, **I want** augmentations and synthetic defects for rare classes, **so that** rare defects are detected reliably.
 
-*Priority:* Could · *Status:* To do
+*Priority:* Could · *Status:* Partial
 
 - Then the training config includes lighting, blur, glare and copy-paste augmentation, and rare classes reach at least 500 instances including synthetic ones, reported separately.
 
@@ -521,7 +521,7 @@ Train, compare, approve and ship models safely and repeatably.
 
 **As a** ML engineer, **I want** every model evaluated on the same test set with per-class metrics, **so that** I know if a model is actually better.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Partial
 
 - Then the evaluation report shows precision, recall, mAP50, mAP50-95 per class, confusion matrix and example failures.
 

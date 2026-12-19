@@ -22,19 +22,25 @@ Benchmarked via `python scripts/benchmark_models.py` on the sample test frames (
 | `model_2dn.pt` | 5.97 | 16.5 | 2 | 2-class variant (no `line/crack`) |
 | `withoutbg.pt` | 5.97 | 16.3 | 2 | Background-removed 2-class variant |
 
-## Dataset Tooling (`backend/scripts/dataset_tools.py`)
+## Dataset Tooling (`backend/scripts/`)
 
-- **Audit a YOLO dataset** (class balance, missing labels, clean/negative tile count):
-  ```bash
-  cd backend && PYTHONPATH=. ../.venv/bin/python scripts/dataset_tools.py audit /path/to/dataset
-  ```
-- **Generate lighting, blur, and flip augmentations**:
-  ```bash
-  cd backend && PYTHONPATH=. ../.venv/bin/python scripts/dataset_tools.py augment /path/to/images /path/to/labels /path/to/out
-  ```
+Run from `backend/` with `PYTHONPATH=.`. The [dataset plan](dataset-plan.md) explains the
+targets these tools check against.
 
-## Next-Gen Dataset Roadmap (Target: mAP50 ≥ 0.80)
+| Command | What it does |
+|---|---|
+| `python scripts/dataset_tools.py validate DATA [--manifest m.csv]` | Unreadable images, missing or malformed labels, out-of-range classes, tiny, duplicate or out-of-frame boxes, orphan labels, and leakage of identical images or the same tile across splits. Exits 1 on errors. |
+| `python scripts/dataset_tools.py balance DATA [--manifest m.csv] [--strict]` | Instances and images per class and split, clean-tile ratio, box size buckets, manifest attribute coverage, oversample factors, and the gaps against the plan's targets. `audit` is an alias. |
+| `python scripts/dataset_tools.py augment IMAGES LABELS OUT [--ops ...]` | Synthetic glare, blur, rotation, flip, brightness and copy-paste of real defects onto clean tiles, with labels moved to match and an `augment_manifest.csv`. Train split only. |
+| `python scripts/evaluate_per_tile.py DATA --split test --model best.pt` | Per-class AP50, precision and recall, mAP50, per-tile recall (overall and per class, with a 95% interval), false reject rate, threshold sweep and missed tiles. `--predictions DIR` scores saved YOLO output instead. |
+| `python scripts/benchmark_models.py [--dataset DATA --split test]` | Speed of every model in `backend/models/`, and with `--dataset` their accuracy on one shared split. |
 
-1. Collect ≥ 1,500 labelled instances per class across matte, glossy, and patterned glazes.
-2. Include ≥ 20% clean (defect-free) negative tiles to suppress false positives.
-3. Freeze a plant-specific test split before retraining on YOLO11/YOLO26.
+## Next-Gen Dataset Roadmap (Target: mAP50 ≥ 0.80, per-tile recall ≥ 0.95)
+
+See the [dataset plan](dataset-plan.md) for the full plan. Headline targets:
+
+1. ≥ 1,500 labelled train instances per class from ≥ 600 distinct tiles, across matte,
+   satin, glossy and structured glazes and plain and patterned designs.
+2. 20 to 30% clean (defect-free) tiles, a third of them hard negatives.
+3. A frozen, tile-grouped, double-labelled test split with ≥ 150 defective tiles per
+   class, built before retraining on YOLO11/YOLO26.

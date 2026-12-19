@@ -6,6 +6,18 @@ All notable changes to CeraFlaw are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Dataset tooling in `backend/scripts/`: `dataset_tools.py validate` (label, image and
+  split-leakage checks), `balance` (class balance and coverage against targets) and a
+  rewritten `augment` with glare, blur, rotation, flip, brightness and copy-paste of
+  real defects. Its default augmentations changed from bright/dim/blur/hflip.
+- `scripts/evaluate_per_tile.py`: per-class AP50 and mAP50, per-tile recall with a 95%
+  interval, false reject rate, a confidence sweep and the list of missed tiles.
+  `benchmark_models.py --dataset` scores every model on one shared split.
+- ML docs: a dataset collection and labelling plan to reach mAP50 0.80 and per-tile
+  recall 0.95, an on-device export guide for Core ML and LiteRT, and ADR 0011 for the
+  per-tile release gate.
+
 ## [1.0.0]
 
 ### Added

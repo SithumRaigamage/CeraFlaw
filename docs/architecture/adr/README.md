@@ -15,5 +15,6 @@ supersedes an earlier one instead.
 | [0007](0007-polling-live-view.md) | Polling for live status and frames | Accepted |
 | [0008](0008-branching-model.md) | develop/main branching with PRs | Accepted |
 | [0009](0009-mobile-first-hybrid.md) | Mobile-first hybrid architecture | Accepted |
+| [0011](0011-per-tile-model-gate.md) | Per-tile recall on a frozen, tile-grouped test split gates model releases | Proposed |
 
 New records: copy [template.md](template.md), take the next number, and add a row above.
