@@ -248,6 +248,8 @@ network or display.
 | CF-1410 | Active learning queue | ML engineer | Should |
 | CF-1411 | Augmentation and synthetic defects | ML engineer | Could |
 | CF-1412 | Privacy filter for captured images | Plant manager | Should |
+| CF-1413 | Import open tile defect datasets | ML engineer | Should |
+| CF-1414 | Extended defect taxonomy (v2) | ML engineer | Should |
 | CF-1501 | Reproducible training pipeline | ML engineer | Must |
 | CF-1502 | Evaluate against the frozen test set | ML engineer | Must |
 | CF-1503 | Per-tile recall on recorded line video | ML engineer | Must |
@@ -258,6 +260,8 @@ network or display.
 | CF-1508 | Export for mobile | ML engineer | Must |
 | CF-1509 | Shadow and A/B testing | ML engineer | Could |
 | CF-1510 | Drift monitoring | ML engineer | Could |
+| CF-1511 | RF-DETR detector support | ML engineer | Should |
+| CF-1512 | Cloud and local training notebooks | ML engineer | Should |
 | CF-1601 | Detect and count tiles | Supervisor | Must |
 | CF-1602 | Per-tile pass/fail verdict | Supervisor | Must |
 | CF-1603 | Tile grading | Plant manager | Should |
@@ -268,6 +272,7 @@ network or display.
 | CF-1608 | GPU and accelerator support | Maintainer | Could |
 | CF-1609 | Multiple cameras per tile | Plant manager | Could |
 | CF-1610 | Higher-resolution station feed for hairline cracks | ML engineer | Should |
+| CF-1611 | Show any number of defect types | Inspector | Should |
 | CF-1701 | Design system | Inspector | Must |
 | CF-1702 | Home dashboard | Supervisor | Must |
 | CF-1703 | Glanceable live inspection screen | Inspector | Must |
@@ -696,6 +701,28 @@ Build a large, well-labelled, versioned dataset that keeps growing from real use
 
 - Given a person is detected in a captured frame, then the region is blurred before storage, or the frame is discarded.
 
+### CF-1413 Import open tile defect datasets
+
+**As a** ML engineer, **I want** to pull public tile defect datasets from Roboflow Universe, Kaggle, Mendeley and GitHub into one labelled dataset, **so that** we can train more defect types without labelling everything ourselves.
+
+*Priority:* Should · *Status:* To do
+
+- Given the verified sources in `docs/ml/open-datasets.md`, when `scripts/open_datasets.py fetch` runs with `ROBOFLOW_API_KEY` set and a Kaggle token in `~/.kaggle`, then each source is downloaded into `data/open/<source>/<version>/` and nothing else is written.
+- When `scripts/open_datasets.py merge` runs, then classes are remapped to taxonomy v2 by the mapping table, duplicate images (same hash) are dropped, and one YOLO and one COCO dataset are written with a manifest listing source, version, licence and attribution for every image.
+- Given a source whose licence is not marked Verified with commercial use allowed, then `merge` refuses it unless `--research` is passed, and research merges are written to a separate folder that the training notebook will not ship from.
+- Given a missing API key or token, then the script exits with a message naming the variable or file to set, and never prints the key.
+
+### CF-1414 Extended defect taxonomy (v2)
+
+**As a** ML engineer, **I want** eight defect classes (edge chipping, broken corner, line/crack, scratch, pinhole, stain, glaze defect, other surface defect), **so that** operators see what kind of flaw each tile has.
+
+*Priority:* Should · *Status:* To do
+
+- Then the CF-1402 labelling guide defines all eight classes with 3+ positive and negative examples each, and QC signs it off.
+- Then `backend/models/classes.txt` for v2 weights lists the eight labels in class-ID order, and no label is a substring of another.
+- Given current data labelled `edge-chipping/broken-corner`, then those boxes are reviewed and relabelled as `edge-chipping` or `broken-corner`.
+- Then `dataset_tools.py balance` reports each v2 class, and stain, scratch and broken corner reach the per-class targets in the dataset plan before v2 weights are trained for release.
+
 ## Epic 15: Model training, evaluation and MLOps
 
 Train, compare, approve and ship models safely and repeatably.
@@ -780,6 +807,28 @@ Train, compare, approve and ship models safely and repeatably.
 *Priority:* Could · *Status:* To do
 
 - Then the system tracks confidence distributions and image statistics per station and alerts when they shift beyond a threshold.
+
+### CF-1511 RF-DETR detector support
+
+**As a** ML engineer, **I want** the backend to run RF-DETR weights as well as YOLO, **so that** we can use Apache 2.0 models with better accuracy (ADR 0012).
+
+*Priority:* Should · *Status:* To do
+
+- Given `CERAFLAW_MODEL_PATH` points to RF-DETR weights (Nano, Small or Medium), when a spot-check or line run starts, then detections come back in the same box format as YOLO and verdicts, counts and annotated images work unchanged.
+- Given RF-DETR is not installed, when such weights are selected, then the API returns a clear error naming the missing package and the server keeps running.
+- Then `scripts/benchmark_models.py` reports RF-DETR and YOLO weights side by side (mAP50, per-tile recall, CPU ms per frame) on the same frozen split.
+- Tests use a fake RF-DETR predictor and never load real weights.
+
+### CF-1512 Cloud and local training notebooks
+
+**As a** ML engineer, **I want** a training notebook for Google Colab and Kaggle and a matching script for this Mac, **so that** I can train RF-DETR on a GPU without a dedicated server.
+
+*Priority:* Should · *Status:* To do
+
+- Given the merged dataset from CF-1413, when the notebook runs on a Colab or Kaggle GPU, then it trains RF-DETR Small, saves `best` weights, the class list, the training config and validation metrics as one downloadable bundle.
+- Given an Apple Silicon Mac, when `scripts/train_rfdetr.py --device mps` runs, then the same training works locally with smaller batch sizes.
+- Then every run records dataset version, seed and package versions so results can be reproduced (CF-1501).
+- Then the bundle is only copied into `backend/models/` after it passes the ADR 0011 gate, and `docs/ml/model-card.md` is updated with the measured metrics.
 
 ## Epic 16: Detection quality and tile-level results
 
@@ -867,6 +916,17 @@ Turn raw detections into reliable per-tile verdicts and measurements.
 - Given a model trained at 1024 px beats the 640 px model on line/crack per-tile recall on the frozen test split (`evaluate_per_tile.py --imgsz 1024 --frame-size` with the new feed), then the station camera is at least 5 MP and the backend's inference frame size is configurable instead of fixed at 1024x768.
 - Counting-line coordinates keep working when the frame size changes.
 - If 1024 px does not beat 640 px, this story is closed with the comparison attached.
+
+### CF-1611 Show any number of defect types
+
+**As an** Inspector, **I want** the app to show every defect type the model reports, **so that** new types such as stains and scratches appear without an app update.
+
+*Priority:* Should · *Status:* To do
+
+- Given the backend reports `defect_counts` with classes the app has no style for, then the app still lists them with their label, a neutral colour and a generic marker shape.
+- Then each known v2 class has its own marker shape and label, so classes never rely on colour alone (design system rule), at 390x844 and 1400x1000.
+- Given a pre-2.0 backend that sends only the three legacy count fields, then the app shows those three as today.
+- Then History, CSV export, live counts, spot-check results and the dashboard Pareto all list the same classes in the same order.
 
 ## Epic 17: UI and UX redesign
 

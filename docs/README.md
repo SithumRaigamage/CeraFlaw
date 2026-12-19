@@ -28,6 +28,7 @@ a change to behaviour should update the matching document in the same pull reque
 | | [Model card](ml/model-card.md) | You are working with the detection model |
 | | [Dataset card](ml/dataset-card.md) | You need the classes, weights and dataset tooling |
 | | [Dataset plan](ml/dataset-plan.md) | You are collecting, labelling or splitting training data, or judging a new model |
+| | [Open datasets](ml/open-datasets.md) | You want more defect types from public datasets (Roboflow, Kaggle, Mendeley) or RF-DETR |
 | | [On-device export](ml/on-device-export.md) | You are exporting a model to Core ML or LiteRT for phones |
 | Quality | [Test strategy](testing/strategy.md) | You are writing or running tests |
 | Operations | [Configuration](operations/configuration.md) | You are setting up a machine |
