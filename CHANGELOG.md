@@ -11,10 +11,20 @@ All notable changes to CeraFlaw are recorded here. The format follows
   shift-handoff and batch-traceability edge cases, and epic 25 (CF-2501 to CF-2509).
 - ADR 0010: one verdict engine with RETAKE and INCOMPLETE states and configurable
   thresholds.
+- Factory-floor UI pass: first-run onboarding on the Dashboard, a Verdict Mix bar,
+  a sorted and tappable defect Pareto, a defect detail view for each detected region,
+  an inspection detail view from History, and History empty/offline states with actions.
+- Accessibility tests that check 48 dp touch targets and WCAG AA contrast on every main
+  tab, on phone and desktop, in light and dark themes.
 
 ### Changed
 - Business rules table updated to the ADR 0010 verdict rules; user stories now list
   Photo Spot-Check and the dashboard, and mark history filter and CSV export as Partial.
+- Verdicts now show a distinct icon (check, warning, cross) and a plain-language
+  instruction, with text colours that meet WCAG AA. Line/crack is violet and surface
+  defects are blue, each with its own marker shape, so no class relies on colour alone.
+- Primary inspection buttons are 56 dp tall for gloved use; the backend status pill is a
+  48 dp target with a short label on phones; the More screen no longer overflows on phones.
 
 ## [1.0.0]
 

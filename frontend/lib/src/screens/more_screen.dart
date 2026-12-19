@@ -70,11 +70,13 @@ class _MoreScreenState extends State<MoreScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('AI Detection Model',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w600)),
+                      Expanded(
+                        child: Text('AI Detection Model',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w600)),
+                      ),
                       IconButton(
                         tooltip: 'Refresh models',
                         onPressed: _reloadModels,
