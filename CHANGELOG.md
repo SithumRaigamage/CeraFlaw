@@ -7,6 +7,10 @@ All notable changes to CeraFlaw are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- MVP+ release scope (`docs/product/mvp-plus-scope.md`): backlog audit, verdict,
+  shift-handoff and batch-traceability edge cases, and epic 25 (CF-2501 to CF-2509).
+- ADR 0010: one verdict engine with RETAKE and INCOMPLETE states and configurable
+  thresholds.
 - Factory-floor UI pass: first-run onboarding on the Dashboard, a Verdict Mix bar,
   a sorted and tappable defect Pareto, a defect detail view for each detected region,
   an inspection detail view from History, and History empty/offline states with actions.
@@ -14,6 +18,8 @@ All notable changes to CeraFlaw are recorded here. The format follows
   tab, on phone and desktop, in light and dark themes.
 
 ### Changed
+- Business rules table updated to the ADR 0010 verdict rules; user stories now list
+  Photo Spot-Check and the dashboard, and mark history filter and CSV export as Partial.
 - Verdicts now show a distinct icon (check, warning, cross) and a plain-language
   instruction, with text colours that meet WCAG AA. Line/crack is violet and surface
   defects are blue, each with its own marker shape, so no class relies on colour alone.
