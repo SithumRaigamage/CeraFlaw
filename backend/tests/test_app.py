@@ -105,3 +105,177 @@ def test_latest_frame(client, worker):
     r = client.get("/api/detection/frame")
     assert r.status_code == 200
     assert r.mimetype == "image/jpeg"
+
+
+def test_stop_stores_line_run_verdict(client, db):
+    client.post("/api/detection/start", json={"batch_id": "B1", "tile_size": "60x60"})
+    r = client.post("/api/detection/stop")
+    assert r.json["verdict"] == "FAIL"  # 6 counted defects >= CERAFLAW_RUN_FAIL_DEFECTS (5)
+    [row] = db.list_inspections()
+    assert (row["status"], row["ai_verdict"], row["rule_version"]) == (
+        "completed",
+        "FAIL",
+        "2026.12-1",
+    )
+    assert row["review_conf"] == 0.4 and row["fail_conf"] == 0.6
+    assert row["model_name"] == "model_n.pt"
+
+
+def test_live_status_raises_alert_at_run_fail_threshold(client, worker):
+    client.post("/api/detection/start", json={"batch_id": "B1", "tile_size": "60x60"})
+    status = client.get("/api/detection/status").json
+    assert status["live_verdict"] == "PASS" and status["alert"] is False
+    worker.counts = {"edge_chipping_count": 1, "surface_defect_count": 0, "line_crack_count": 0}
+    assert client.get("/api/detection/status").json["live_verdict"] == "REVIEW"
+    worker.counts = {"edge_chipping_count": 5, "surface_defect_count": 0, "line_crack_count": 0}
+    status = client.get("/api/detection/status").json
+    assert status["alert"] is True and status["run_fail_defects"] == 5
+
+
+def test_run_with_worker_error_is_incomplete(client, worker, db):
+    client.post("/api/detection/start", json={"batch_id": "B3", "tile_size": "60x60"})
+    worker.running = False
+    worker.error = "camera lost"
+    r = client.post("/api/detection/stop")
+    assert r.json["verdict"] == "INCOMPLETE"
+    [row] = db.list_inspections()
+    assert row["status"] == "incomplete" and row["ai_verdict"] is None
+
+
+def test_thresholds_get_put_reset_and_persist(worker, db):
+    app = create_app(Config(), worker=worker, db=db)
+    client = app.test_client()
+    th = client.get("/api/settings/thresholds").json
+    assert (th["detection"], th["review"], th["fail"], th["run_fail_defects"]) == (
+        0.25,
+        0.4,
+        0.6,
+        5,
+    )
+    assert th["customised"] is False
+
+    r = client.put("/api/settings/thresholds", json={"fail": 0.7, "run_fail_defects": 3})
+    assert r.status_code == 200
+    assert r.json["fail"] == 0.7 and r.json["customised"] is True
+
+    # a restart keeps the saved values
+    again = create_app(Config(), worker=worker, db=db).test_client()
+    assert again.get("/api/settings/thresholds").json["run_fail_defects"] == 3
+
+    r = client.delete("/api/settings/thresholds")
+    assert r.json["fail"] == 0.6 and r.json["customised"] is False
+
+
+@pytest.mark.parametrize(
+    "body", [{"review": 0.9}, {"fail": "high"}, {"nope": 1}, {}, ["review", 0.5]]
+)
+def test_invalid_thresholds_are_400(client, body):
+    r = client.put("/api/settings/thresholds", json=body)
+    assert r.status_code == 400
+    assert "error" in r.json
+
+
+def test_thresholds_locked_while_running(client):
+    client.post("/api/detection/start", json={"batch_id": "B1", "tile_size": "60x60"})
+    assert client.put("/api/settings/thresholds", json={"fail": 0.7}).status_code == 409
+    assert client.delete("/api/settings/thresholds").status_code == 409
+
+
+def test_new_thresholds_apply_to_spot_checks(db):
+    app = create_app(Config(), db=db, predictor=lambda _f: [(10, 10, 60, 60, 0.65, 0)])
+    client = app.test_client()
+    img = "data:image/jpeg;base64," + _jpeg_b64()
+    assert client.post("/api/inspect/image", json={"image_base64": img}).json["verdict"] == "FAIL"
+    client.put("/api/settings/thresholds", json={"fail": 0.7})
+    body = client.post("/api/inspect/image", json={"image_base64": img}).json
+    assert body["verdict"] == "REVIEW"
+    assert body["thresholds"]["fail"] == 0.7
+    assert body["rule_version"] == "2026.12-1"
+    row = db.get_inspection(body["inspection_id"])
+    assert row["fail_conf"] == 0.7 and row["ai_verdict"] == "REVIEW"
+
+
+def _jpeg_b64() -> str:
+    import base64
+
+    import cv2
+    import numpy as np
+
+    ok, buf = cv2.imencode(".jpg", np.zeros((50, 50, 3), dtype=np.uint8))
+    assert ok
+    return base64.b64encode(buf.tobytes()).decode("ascii")
+
+
+def test_resolve_review_flow(client, db):
+    iid = db.record_spot_check("S1", "60x60", {}, "REVIEW")
+    url = f"/api/inspections/{iid}/resolve"
+    assert client.post(url, json={"verdict": "FAIL", "reason": "chip"}).status_code == 400
+    assert (
+        client.post(url, json={"verdict": "MAYBE", "reason": "x", "resolved_by": "A"}).status_code
+        == 400
+    )
+    r = client.post(url, json={"verdict": "pass", "reason": "glaze vein", "resolved_by": "Ana"})
+    assert r.status_code == 200
+    assert r.json["final_verdict"] == "PASS" and r.json["ai_verdict"] == "REVIEW"
+    again = client.post(url, json={"verdict": "FAIL", "reason": "x", "resolved_by": "A"})
+    assert again.status_code == 409
+    missing = client.post("/api/inspections/999/resolve", json={"verdict": "PASS"})
+    assert missing.status_code in (400, 404)
+    ok = {"verdict": "PASS", "reason": "x", "resolved_by": "A"}
+    assert client.post("/api/inspections/999/resolve", json=ok).status_code == 404
+    assert client.get(f"/api/inspections/{iid}").json["resolved_by"] == "Ana"
+    assert client.get("/api/inspections/999").status_code == 404
+
+
+def test_history_filters_and_validation(client, db):
+    db.record_spot_check("S1", "60x60", {}, "REVIEW")
+    db.record_spot_check("S2", "60x60", {}, "PASS")
+    assert [r["batch_id"] for r in client.get("/api/history?verdict=REVIEW").json] == ["S1"]
+    assert [r["batch_id"] for r in client.get("/api/history?batch_id=S2").json] == ["S2"]
+    assert len(client.get("/api/history?limit=1&offset=1").json) == 1
+    assert client.get("/api/history?verdict=MAYBE").status_code == 400
+    assert client.get("/api/history?status=paused").status_code == 400
+    assert client.get("/api/history?limit=0").status_code == 400
+    assert client.get("/api/history?limit=abc").status_code == 400
+
+
+def test_oversized_upload_is_413_json(db):
+    cfg = Config(max_upload_mb=1)
+    client = create_app(cfg, worker=FakeWorker(), db=db, predictor=lambda _f: []).test_client()
+    r = client.post("/api/inspect/image", json={"image_base64": "A" * (2 * 1024 * 1024)})
+    assert r.status_code == 413
+    assert "1 MB" in r.json["error"]
+
+
+def test_unknown_route_and_method_return_json(client):
+    r = client.get("/api/nope")
+    assert r.status_code == 404 and "error" in r.json
+    r = client.put("/api/health")
+    assert r.status_code == 405 and "error" in r.json
+
+
+def test_concurrent_starts_create_one_run(worker, db):
+    import threading
+    import time as _time
+
+    def slow_start():
+        _time.sleep(0.05)
+        FakeWorker.start(worker)
+
+    worker.start = slow_start
+    app = create_app(Config(), worker=worker, db=db)
+    codes = []
+
+    def go():
+        with app.test_client() as c:
+            codes.append(
+                c.post("/api/detection/start", json={"batch_id": "B", "tile_size": "1"}).status_code
+            )
+
+    threads = [threading.Thread(target=go) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(codes) == [201, 409, 409, 409]
+    assert len(db.list_inspections()) == 1

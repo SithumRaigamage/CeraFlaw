@@ -85,6 +85,10 @@ All backend settings are optional environment variables. See
 | `CERAFLAW_PORT` | `5000` | API port |
 | `CERAFLAW_DB_PATH` | `data/ceraflaw.db` | Inspection history database |
 | `CERAFLAW_CONFIDENCE` | `0.25` | Minimum detection confidence |
+| `CERAFLAW_REVIEW_CONF` / `CERAFLAW_FAIL_CONF` | `0.40` / `0.60` | REVIEW and FAIL confidence thresholds (ADR 0010) |
+| `CERAFLAW_CRACK_ALWAYS_FAILS` | `false` | Any crack is FAIL |
+| `CERAFLAW_RUN_FAIL_DEFECTS` | `5` | Counted defects at which a line run FAILs |
+| `CERAFLAW_MAX_UPLOAD_MB` | `20` | Largest spot-check upload |
 | `CERAFLAW_LINE_X` / `CERAFLAW_LINE_OFFSET` | `512` / `15` | Counting line position and tolerance (px, on a 1024x768 frame) |
 | `CERAFLAW_SHOW_WINDOW` | `0` | `1` opens an OpenCV preview window |
 

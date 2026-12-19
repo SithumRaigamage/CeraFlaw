@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import Callable
 
 import cv2
@@ -13,9 +14,16 @@ from .detector import DefectCounter
 
 log = logging.getLogger(__name__)
 
+ZERO_COUNTS = {"edge_chipping_count": 0, "surface_defect_count": 0, "line_crack_count": 0}
+ProgressFn = Callable[[dict[str, int]], None]
+
 
 class DetectionWorker:
-    """Runs a :class:`DefectCounter` over a video source in a daemon thread."""
+    """Runs a :class:`DefectCounter` over a video source in a daemon thread.
+
+    Counts and the latest JPEG are published as snapshots under a lock after every
+    frame, so API threads never read the counter while the detection thread mutates it.
+    """
 
     def __init__(
         self,
@@ -23,6 +31,8 @@ class DetectionWorker:
         source: int | str = 0,
         show_window: bool = False,
         capture_factory: Callable[[int | str], cv2.VideoCapture] = cv2.VideoCapture,
+        max_preview_fps: float = 15.0,
+        progress_interval: float = 5.0,
     ) -> None:
         self._counter_factory = counter_factory
         self._counter: DefectCounter | None = None
@@ -33,6 +43,13 @@ class DetectionWorker:
         self._stop = threading.Event()
         self._lock = threading.Lock()
         self._latest_jpeg: bytes | None = None
+        self._frame_id = 0
+        self._counts: dict[str, int] = dict(ZERO_COUNTS)
+        self._crack_confidences: list[float] = []
+        self._preview_interval = 1.0 / max_preview_fps if max_preview_fps > 0 else 0.0
+        self._last_preview = 0.0
+        self._progress_interval = progress_interval
+        self.on_progress: ProgressFn | None = None
         self.error: str | None = None
 
     @property
@@ -41,14 +58,25 @@ class DetectionWorker:
 
     @property
     def counts(self) -> dict[str, int]:
-        if self._counter is None:
-            return {"edge_chipping_count": 0, "surface_defect_count": 0, "line_crack_count": 0}
-        return self._counter.counts
+        with self._lock:
+            return dict(self._counts)
+
+    @property
+    def crack_confidences(self) -> list[float]:
+        """Highest confidence of each counted crack in the current run."""
+        with self._lock:
+            return list(self._crack_confidences)
 
     @property
     def latest_jpeg(self) -> bytes | None:
         with self._lock:
             return self._latest_jpeg
+
+    @property
+    def frame_id(self) -> int:
+        """Increments each time a new preview JPEG is published."""
+        with self._lock:
+            return self._frame_id
 
     def start(self) -> None:
         if self.running:
@@ -56,6 +84,10 @@ class DetectionWorker:
         if self._counter is None:  # the model is loaded once, on first start
             self._counter = self._counter_factory()
         self._counter.reset()
+        with self._lock:
+            self._counts = dict(ZERO_COUNTS)
+            self._crack_confidences = []
+            self._latest_jpeg = None
         self.error = None
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, name="detection", daemon=True)
@@ -67,16 +99,33 @@ class DetectionWorker:
         self._stop.set()
         assert self._thread is not None
         self._thread.join(timeout)
+        if self._thread.is_alive():
+            # a frame is stuck in inference or a camera read; the thread exits on its
+            # own once that returns. Report what was counted so far.
+            log.warning("Detection thread did not stop within %.1fs", timeout)
         return self.counts
+
+    def _open_capture(self) -> cv2.VideoCapture:
+        cap = self._capture_factory(self.source)
+        if isinstance(self.source, int):
+            # live cameras: keep only the newest frame so slow inference does not
+            # build up seconds of latency in the driver buffer
+            try:
+                cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            except Exception:  # not every backend supports it
+                pass
+        return cap
 
     def _run(self) -> None:
         assert self._counter is not None
-        cap = self._capture_factory(self.source)
+        cap = self._open_capture()
         if not cap.isOpened():
             self.error = f"Could not open camera/video source {self.source!r}"
             log.error(self.error)
+            cap.release()
             return
         log.info("Detection started on source %r", self.source)
+        last_progress = time.monotonic()
         try:
             while not self._stop.is_set():
                 ok, frame = cap.read()
@@ -84,11 +133,15 @@ class DetectionWorker:
                     log.info("Video source ended")
                     break
                 annotated = self._counter.process_frame(frame)
-                self._publish(annotated)
+                self._snapshot(annotated)
                 if self.show_window:
                     cv2.imshow("CeraFlaw", annotated)
                     if cv2.waitKey(1) & 0xFF == 27:
                         break
+                now = time.monotonic()
+                if self.on_progress and now - last_progress >= self._progress_interval:
+                    last_progress = now
+                    self._report_progress()
         except Exception as exc:  # keep the server alive; surface the error via status
             self.error = str(exc)
             log.exception("Detection loop crashed")
@@ -98,8 +151,28 @@ class DetectionWorker:
                 cv2.destroyAllWindows()
             log.info("Detection stopped: %s", self.counts)
 
-    def _publish(self, frame: np.ndarray) -> None:
-        ok, buf = cv2.imencode(".jpg", frame)
-        if ok:
-            with self._lock:
-                self._latest_jpeg = buf.tobytes()
+    def _report_progress(self) -> None:
+        assert self.on_progress is not None
+        try:
+            self.on_progress(self.counts)
+        except Exception:
+            log.exception("Progress callback failed")
+
+    def _snapshot(self, frame: np.ndarray) -> None:
+        assert self._counter is not None
+        counts = self._counter.counts
+        cracks = self._counter.counted_confidences("line_crack")
+        jpeg = None
+        now = time.monotonic()
+        if now - self._last_preview >= self._preview_interval:
+            # JPEG encoding is the main per-frame cost after inference; cap the rate
+            ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
+            if ok:
+                jpeg = buf.tobytes()
+                self._last_preview = now
+        with self._lock:
+            self._counts = counts
+            self._crack_confidences = cracks
+            if jpeg is not None:
+                self._latest_jpeg = jpeg
+                self._frame_id += 1

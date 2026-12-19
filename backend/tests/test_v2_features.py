@@ -29,14 +29,24 @@ def test_inspect_image_pass_and_fail_verdicts():
     assert clean_report["verdict"] == "PASS"
     assert clean_report["total_defects"] == 0
 
+    # ADR 0010: a crack below fail_conf is REVIEW, not FAIL
     _, crack_report = inspect_image(img, lambda _: [(10, 10, 80, 80, 0.45, 2)], classes)
-    assert crack_report["verdict"] == "FAIL"
+    assert crack_report["verdict"] == "REVIEW"
     assert crack_report["counts"]["line_crack_count"] == 1
-    assert crack_report["detections"][0]["severity"] == "high"
+    assert crack_report["detections"][0]["severity"] == "medium"
 
-    _, review_report = inspect_image(img, lambda _: [(10, 10, 50, 50, 0.35, 1)], classes)
+    _, crack_fail = inspect_image(img, lambda _: [(10, 10, 80, 80, 0.61, 2)], classes)
+    assert crack_fail["verdict"] == "FAIL"
+    assert crack_fail["detections"][0]["severity"] == "high"
+
+    _, review_report = inspect_image(img, lambda _: [(10, 10, 50, 50, 0.45, 1)], classes)
     assert review_report["verdict"] == "REVIEW"
     assert review_report["counts"]["surface_defect_count"] == 1
+
+    # non-crack detections below review_conf are evidence only
+    _, low_report = inspect_image(img, lambda _: [(10, 10, 50, 50, 0.35, 1)], classes)
+    assert low_report["verdict"] == "PASS"
+    assert low_report["counts"]["surface_defect_count"] == 1
 
 
 def test_spot_check_endpoint_and_analytics_and_csv(tmp_path: Path):
