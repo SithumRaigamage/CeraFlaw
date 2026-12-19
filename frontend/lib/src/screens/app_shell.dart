@@ -31,7 +31,7 @@ class _AppShellState extends State<AppShell> {
         onNavigateToHistory: () => setState(() => _index = 2),
       ),
       InspectHubScreen(initialTab: _inspectTab),
-      const HistoryScreen(),
+      HistoryScreen(onStartInspection: () => _goToInspect(0)),
       const MoreScreen(),
     ];
 
