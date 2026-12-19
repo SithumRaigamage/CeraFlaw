@@ -29,16 +29,12 @@ def test_inspect_image_pass_and_fail_verdicts():
     assert clean_report["verdict"] == "PASS"
     assert clean_report["total_defects"] == 0
 
-    _, crack_report = inspect_image(
-        img, lambda _: [(10, 10, 80, 80, 0.45, 2)], classes
-    )
+    _, crack_report = inspect_image(img, lambda _: [(10, 10, 80, 80, 0.45, 2)], classes)
     assert crack_report["verdict"] == "FAIL"
     assert crack_report["counts"]["line_crack_count"] == 1
     assert crack_report["detections"][0]["severity"] == "high"
 
-    _, review_report = inspect_image(
-        img, lambda _: [(10, 10, 50, 50, 0.35, 1)], classes
-    )
+    _, review_report = inspect_image(img, lambda _: [(10, 10, 50, 50, 0.35, 1)], classes)
     assert review_report["verdict"] == "REVIEW"
     assert review_report["counts"]["surface_defect_count"] == 1
 

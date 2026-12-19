@@ -30,6 +30,7 @@ flowchart LR
 ## Definition of Done (DoD)
 
 Every pull request must satisfy:
+
 1. **Backend:** `ruff check .` clean and `python -m pytest` passing without mocks hiding real contract bugs.
 2. **Frontend:** `dart format`, `flutter analyze` (0 warnings/errors), and `flutter test` passing on both phone and desktop viewports.
 3. **Documentation:** API, database, and product docs updated in the same change.

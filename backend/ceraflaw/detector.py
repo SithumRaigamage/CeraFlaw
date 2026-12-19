@@ -163,7 +163,12 @@ def inspect_image(
                 "label": DEFECT_TYPES[key],
                 "confidence": confidence,
                 "severity": severity,
-                "bbox": [round(float(x1), 1), round(float(y1), 1), round(float(x2), 1), round(float(y2), 1)],
+                "bbox": [
+                    round(float(x1), 1),
+                    round(float(y1), 1),
+                    round(float(x2), 1),
+                    round(float(y2), 1),
+                ],
             }
         )
         color = COLOURS[key]
@@ -191,7 +196,11 @@ def inspect_image(
     total = sum(counts.values())
     if total == 0:
         verdict = "PASS"
-    elif counts["line_crack_count"] > 0 or total >= 2 or any(d["confidence"] >= 0.60 for d in detections):
+    elif (
+        counts["line_crack_count"] > 0
+        or total >= 2
+        or any(d["confidence"] >= 0.60 for d in detections)
+    ):
         verdict = "FAIL"
     else:
         verdict = "REVIEW"

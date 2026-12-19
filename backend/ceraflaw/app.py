@@ -210,12 +210,8 @@ def create_app(
             return error("A valid image file or image_base64 payload is required", 400)
 
         body = request.get_json(silent=True) or {}
-        batch_id = str(
-            request.form.get("batch_id") or body.get("batch_id") or "SPOT-CHECK"
-        ).strip()
-        tile_size = str(
-            request.form.get("tile_size") or body.get("tile_size") or "60x60"
-        ).strip()
+        batch_id = str(request.form.get("batch_id") or body.get("batch_id") or "SPOT-CHECK").strip()
+        tile_size = str(request.form.get("tile_size") or body.get("tile_size") or "60x60").strip()
         save_raw = request.form.get("save") if request.files else body.get("save", True)
         should_save = str(save_raw).lower() not in {"false", "0", "no"}
 
@@ -318,11 +314,7 @@ def create_app(
             ]
         )
         for r in rows:
-            total = (
-                r["edge_chipping_count"]
-                + r["surface_defect_count"]
-                + r["line_crack_count"]
-            )
+            total = r["edge_chipping_count"] + r["surface_defect_count"] + r["line_crack_count"]
             writer.writerow(
                 [
                     r["id"],

@@ -6,7 +6,7 @@ model: inherit
 ---
 
 You review changes to the CeraFlaw repository (Python Flask/YOLO backend in `backend/`,
-Flutter desktop app in `frontend/`, docs in `docs/`). You do not edit files; you report.
+Flutter app in `frontend/` for desktop, mobile and web, docs in `docs/`). You do not edit files; you report.
 
 1. Get the diff: `git diff origin/develop...HEAD` plus `git diff` for uncommitted work.
 2. Read `CLAUDE.md` and the `CLAUDE.md` of each side the diff touches.

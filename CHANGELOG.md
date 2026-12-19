@@ -29,6 +29,11 @@ All notable changes to CeraFlaw are recorded here. The format follows
   an inspection detail view from History, and History empty/offline states with actions.
 - Accessibility tests that check 48 dp touch targets and WCAG AA contrast on every main
   tab, on phone and desktop, in light and dark themes.
+- Claude Code project skills: `benchmark-model`, `audit-dataset`, `change-db-schema`,
+  `check-adaptive-ui` and `security-check`.
+- Shared Claude Code plugin config in `.claude/settings.json`: official Dart/Flutter
+  skills, Anthropic document skills, and plugins for Python LSP, security guidance,
+  code review, Playwright and FiftyOne.
 
 ### Changed
 - Business rules table updated to the ADR 0010 verdict rules; user stories now list
@@ -38,6 +43,8 @@ All notable changes to CeraFlaw are recorded here. The format follows
   defects are blue, each with its own marker shape, so no class relies on colour alone.
 - Primary inspection buttons are 56 dp tall for gloved use; the backend status pill is a
   48 dp target with a short label on phones; the More screen no longer overflows on phones.
+- `CLAUDE.md` describes the mobile, desktop and web direction, work areas, and the
+  schema, security and model-card docs that must stay in sync.
 
 ## [1.0.0]
 
