@@ -5,18 +5,25 @@ a change to behaviour should update the matching document in the same pull reque
 
 | Area | Document | Read it when |
 |---|---|---|
-| Product | [Vision](product/vision.md) | You want to know what CeraFlaw is for and what it deliberately does not do |
+| Product & BA | [Business analysis & flows](product/business-analysis.md) | You want zero-to-one discovery, AS-IS/TO-BE, and user flow diagrams |
+| | [Vision](product/vision.md) | You want to know what CeraFlaw is for and what it deliberately does not do |
 | | [Personas](product/personas.md) | You need to know who uses it |
 | | [User stories](product/user-stories.md) | You are planning, building or testing a feature |
 | | [Requirements](product/requirements.md) | You need the functional and non-functional requirements |
 | | [Roadmap](product/roadmap.md) | You want to know what comes after 1.0 |
 | | [2.0 recommendations](product/v2-recommendations.md) | You want the plan for the mobile-first 2.0 product |
 | | [2.0 backlog](product/backlog-v2.md) | You are planning or building 2.0 features |
+| | [MVP+ scope](product/mvp-plus-scope.md) | You are planning the next release: Must/Should/Could, verdict rules, edge cases |
+| | [Go-to-market](product/go-to-market.md) | You need ICP, pricing tiers, and the 3-minute demo script |
+| UI/UX Design | [Design system](design/design-system.md) | You need color tokens, breakpoints, and component specs |
+| | [Wireframes & IA](design/wireframes.md) | You want the navigation map and phone/desktop screen mockups |
 | Architecture | [Overview](architecture/overview.md) | You are new to the code |
 | | [Tech stack](architecture/tech-stack.md) | You want to know what each technology does and why it was picked |
+| | [Security architecture](architecture/security-architecture.md) | You need trust boundaries, STRIDE threat model, and compliance |
 | | [Decision records](architecture/adr/README.md) | You want the reasoning behind a design choice |
+| Delivery | [Zero-to-one plan](delivery/zero-to-one-plan.md) | You want the sprint breakdown and Definition of Done |
 | Reference | [API](api/README.md) and [OpenAPI spec](api/openapi.yaml) | You are calling or changing the backend API |
-| | [Database](data/database.md) | You are reading or changing stored data |
+| | [Database](data/database.md) | You are reading or changing stored data (includes ERD) |
 | | [Model card](ml/model-card.md) | You are working with the detection model |
 | | [Dataset card](ml/dataset-card.md) | You need the classes, weights and dataset tooling |
 | | [Dataset plan](ml/dataset-plan.md) | You are collecting, labelling or splitting training data, or judging a new model |

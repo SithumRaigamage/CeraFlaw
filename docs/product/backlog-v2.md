@@ -2,7 +2,7 @@
 
 New user stories for the next stage of the product: a mobile-first app, a much better dataset and model, a redesigned UI and the features that turn CeraFlaw into a complete product. The reasoning and the phased plan are in [v2 recommendations](v2-recommendations.md).
 
-This backlog has **122 stories** in 14 epics (Must 52, Should 45, Could 25). It continues the numbering of [user stories](user-stories.md), which holds the 1.x stories (epics 1 to 10). All stories here start as **To do**. When a story is built, move it into `user-stories.md` with its status, or update its status here.
+This backlog has **131 stories** in 15 epics (Must 61, Should 45, Could 25). Epic 25 is the MVP+ release scoped in [MVP+ scope](mvp-plus-scope.md); build it first. It continues the numbering of [user stories](user-stories.md), which holds the 1.x stories (epics 1 to 10). All stories here start as **To do**. When a story is built, move it into `user-stories.md` with its status, or update its status here.
 
 Personas are described in [personas](personas.md). Format and conventions follow the `write-user-story` skill.
 
@@ -24,6 +24,7 @@ Personas are described in [personas](personas.md). Format and conventions follow
 | [22. Security, privacy and compliance](#epic-22-security-privacy-and-compliance) | Protect data and meet the expectations of industrial customers. | 7 |
 | [23. Reliability, observability and performance](#epic-23-reliability-observability-and-performance) | Keep the system fast, healthy and easy to diagnose. | 8 |
 | [24. Localisation, help and support](#epic-24-localisation-help-and-support) | Make CeraFlaw usable by every operator and easy to get help with. | 8 |
+| [25. Verdict integrity and traceability](#epic-25-verdict-integrity-and-traceability) | Make every verdict trustworthy and traceable (MVP+ release). | 9 |
 
 ## Summary
 
@@ -151,6 +152,15 @@ Personas are described in [personas](personas.md). Format and conventions follow
 | CF-2406 | Send feedback and support requests | Inspector | Should |
 | CF-2407 | Release notes in the app | Inspector | Could |
 | CF-2408 | Training mode | Supervisor | Should |
+| CF-2501 | One verdict engine with stored provenance | Supervisor | Must |
+| CF-2502 | Never report PASS for a run or photo that was not inspected | Supervisor | Must |
+| CF-2503 | Resolve REVIEW results | Supervisor | Must |
+| CF-2504 | Normalised batch IDs and a batch view | Supervisor | Must |
+| CF-2505 | Operator, station and shift on every record | Supervisor | Must |
+| CF-2506 | Shift handoff summary | Inspector | Must |
+| CF-2507 | Evidence and demo separation for spot-checks | Supervisor | Must |
+| CF-2508 | Protect history from loss | Supervisor | Must |
+| CF-2509 | API key for station access | Maintainer | Must |
 
 ---
 
@@ -1204,3 +1214,101 @@ Make CeraFlaw usable by every operator and easy to get help with.
 *Priority:* Should · *Status:* To do
 
 - Given training mode is on, then inspections run on sample footage, are clearly labelled TRAINING, and are not synced or counted in reports.
+
+## Epic 25: Verdict integrity and traceability
+
+Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, operator and model. This is the MVP+ release; the scope, edge cases and decisions are in [MVP+ scope](mvp-plus-scope.md) and [ADR 0010](../architecture/adr/0010-verdict-rules.md).
+
+### CF-2501 One verdict engine with stored provenance
+
+**As a** Supervisor, **I want** every PASS / REVIEW / FAIL to come from the same documented rules and to record how it was reached, **so that** results are consistent and defensible.
+
+*Priority:* Must · *Status:* To do
+
+- Given a spot-check or line run, then the verdict is computed by one `verdict.py` module following ADR 0010.
+- Thresholds come from `CERAFLAW_CONFIDENCE` (0.25), `CERAFLAW_REVIEW_CONF` (0.40) and `CERAFLAW_FAIL_CONF` (0.60); severity labels use the same values.
+- A crack from 0.25 to below 0.60 is REVIEW, at 0.60 or more is FAIL, unless `CERAFLAW_CRACK_ALWAYS_FAILS=true`.
+- Boxes with IoU > 0.5 are merged; non-crack detections below 0.40 do not affect the verdict.
+- Line runs are FAIL at `CERAFLAW_RUN_FAIL_DEFECTS` (default 5) counted defects or one crack >= 0.60, REVIEW for 1 to 4, PASS for 0.
+- Each record stores `ai_verdict`, `rule_version`, thresholds, `model_name` and `model_sha256`; pytest covers every rules-table row and the exact boundary values.
+
+### CF-2502 Never report PASS for a run or photo that was not inspected
+
+**As a** Supervisor, **I want** crashed runs and unusable photos kept out of the pass rate, **so that** a PASS always means a tile was checked.
+
+*Priority:* Must · *Status:* To do
+
+- Given a run starts, then it is stored with `status = running` and no verdict; on stop it becomes `completed` with a verdict.
+- Given the backend restarts with a run still running, then it becomes `incomplete` with counts so far and the app shows INCOMPLETE.
+- Given a photo fails the blur, exposure or one-tile check, then the API returns `RETAKE` with a reason and nothing is saved.
+- The migration converts existing rows with no `ended_at` to `incomplete`.
+
+### CF-2503 Resolve REVIEW results
+
+**As a** Supervisor, **I want** to confirm a REVIEW as PASS or FAIL with a reason, **so that** borderline tiles get a final decision with a name on it.
+
+*Priority:* Must · *Status:* To do
+
+- When I resolve a REVIEW, then `final_verdict`, `resolved_by`, `resolved_at` and `reason` are saved and `ai_verdict` is unchanged.
+- History has an Open reviews filter, and the Fail filter shows only FAIL.
+- The dashboard shows PASS, open REVIEW, FAIL and INCOMPLETE separately; pass rate = PASS / (PASS + FAIL) on final verdicts.
+
+### CF-2504 Normalised batch IDs and a batch view
+
+**As a** Supervisor, **I want** one ID and one page per batch listing every run and spot-check, **so that** I can trace a batch from line to warehouse.
+
+*Priority:* Must · *Status:* To do
+
+- Batch IDs are trimmed, upper-cased and space-collapsed before saving; optional `CERAFLAW_BATCH_PATTERN` rejects non-matching IDs with a message.
+- `GET /api/batches/{id}` returns all records, counts by verdict and the batch disposition (worst final verdict, open REVIEWs shown).
+- Starting a batch with a different tile size from its earlier records shows a warning.
+- History search by batch ID and date range queries the whole database, with pagination.
+
+### CF-2505 Operator, station and shift on every record
+
+**As a** Supervisor, **I want** to know who, where and in which shift each result was produced, **so that** handoffs and audits do not rely on memory.
+
+*Priority:* Must · *Status:* To do
+
+- The operator types their name at shift start; it is sent with every inspection until sign-in (CF-1301) replaces it.
+- Stations have `CERAFLAW_STATION_NAME`; spot-checks record the device name.
+- Shifts come from `CERAFLAW_SHIFTS` (default `A=06:00-14:00,B=14:00-22:00,C=22:00-06:00`) in `CERAFLAW_TIMEZONE`; overnight shifts belong to their start date; records are tagged at start time.
+
+### CF-2506 Shift handoff summary
+
+**As an** incoming Inspector, **I want** a summary of the last shift, **so that** I know what is running, unresolved and noted.
+
+*Priority:* Must · *Status:* To do
+
+- The Handoff screen shows the last shift's inspections by verdict, defects by type, any running run, open REVIEWs, INCOMPLETE runs and notes.
+- Given a run is still running, then I can take it over (operator change recorded with time) or finish it.
+- The summary is reachable from the dashboard on phone and desktop and is generated even if nobody opens it.
+
+### CF-2507 Evidence and demo separation for spot-checks
+
+**As a** Supervisor, **I want** the annotated image kept with each saved spot-check and demo results kept out of production data, **so that** I can show evidence and trust the KPIs.
+
+*Priority:* Must · *Status:* To do
+
+- A saved spot-check stores its annotated JPEG, served by `GET /api/inspections/{id}/image` and viewable from History.
+- Sample tile, demo video and training runs are saved with `is_demo = true` and excluded from KPIs, batch views and exports unless Show demo data is on.
+- Uploads accept JPEG, PNG and HEIC, apply EXIF orientation, and reject files over 20 MB with a message.
+
+### CF-2508 Protect history from loss
+
+**As a** Supervisor, **I want** deletions to be deliberate and reversible, **so that** the production record cannot be wiped by accident.
+
+*Priority:* Must · *Status:* To do
+
+- A single record can be deleted with a reason and is restorable from Deleted items for 30 days.
+- Clear all history is removed from the History screen and only works with `CERAFLAW_ALLOW_PURGE=true`, after an automatic CSV export.
+- Batch ID corrections keep the previous value and who changed it.
+
+### CF-2509 API key for station access
+
+**As a** Maintainer, **I want** the station API to require a key, **so that** phones on plant Wi-Fi can use it and nobody else can.
+
+*Priority:* Must · *Status:* To do (supersedes CF-1008)
+
+- Given `CERAFLAW_API_KEY` is set, then every `/api/*` route except `/api/health` returns 401 without a matching `X-API-Key` header.
+- The app stores the key in Settings (secure storage on mobile) and sends it on every request.

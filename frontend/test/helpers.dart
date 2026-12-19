@@ -264,16 +264,44 @@ Future<FakeBackend> pumpApp(
   WidgetTester tester, {
   FakeBackend? backend,
   Size size = const Size(1400, 1000),
+  bool darkMode = false,
 }) async {
   final fake = backend ?? FakeBackend();
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(CeraFlawApp(
-    settings: await testSettings(),
+    settings: await testSettings(darkMode ? {'dark_mode': true} : const {}),
     httpClient: fake.client,
     notes: tempNotes(),
   ));
   await tester.pumpAndSettle();
   return fake;
 }
+
+/// One saved run, shaped like a `GET /api/history` row.
+Map<String, dynamic> historyRow({
+  int id = 1,
+  String batchId = 'OLD',
+  String verdict = 'FAIL',
+  String sourceType = 'line',
+  int edge = 1,
+  int surface = 0,
+  int crack = 0,
+}) =>
+    {
+      'id': id,
+      'batch_id': batchId,
+      'tile_size': '30x30',
+      'started_at': '2026-12-01T08:00:00+00:00',
+      'ended_at': null,
+      'edge_chipping_count': edge,
+      'surface_defect_count': surface,
+      'line_crack_count': crack,
+      'source_type': sourceType,
+      'verdict': verdict,
+    };
+
+/// The two viewports every screen is checked on.
+const phoneSize = Size(390, 844);
+const desktopSize = Size(1400, 1000);
