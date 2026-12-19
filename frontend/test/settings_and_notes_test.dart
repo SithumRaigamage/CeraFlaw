@@ -31,6 +31,19 @@ void main() {
     expect(backend.calls, isNotEmpty);
   });
 
+  testWidgets('operator name is saved from Settings', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('operator-name')), 'Dilani');
+    await tester.tap(find.text('Save name'));
+    await tester.pumpAndSettle();
+    expect(find.text('Operator name saved'), findsOneWidget);
+  });
+
   testWidgets('AI model can be switched from More tab', (tester) async {
     final backend = await pumpApp(tester);
     await tester.tap(find.text('More'));

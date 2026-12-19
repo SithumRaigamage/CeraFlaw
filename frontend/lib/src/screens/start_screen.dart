@@ -17,16 +17,28 @@ class StartScreen extends StatefulWidget {
 class _StartScreenState extends State<StartScreen> {
   final _formKey = GlobalKey<FormState>();
   final _batchController = TextEditingController();
+  final _operatorController = TextEditingController();
+  bool _operatorLoaded = false;
   String? _tileSize;
   bool _starting = false;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_operatorLoaded) {
+      _operatorLoaded = true;
+      _operatorController.text = AppScope.of(context).settings.operatorName;
+    }
+  }
+
+  @override
   void dispose() {
     _batchController.dispose();
+    _operatorController.dispose();
     super.dispose();
   }
 
-  Future<void> _start() async {
+  Future<void> _start({bool confirmTileSize = false}) async {
     if (!_formKey.currentState!.validate()) return;
     if (_tileSize == null) {
       ScaffoldMessenger.of(context)
@@ -35,10 +47,18 @@ class _StartScreenState extends State<StartScreen> {
     }
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     setState(() => _starting = true);
-    final api = AppScope.of(context).api;
+    final scope = AppScope.of(context);
+    final api = scope.api;
     final batchId = _batchController.text.trim();
+    final operator = _operatorController.text.trim();
+    await scope.settings.setOperatorName(operator);
     try {
-      await api.startDetection(batchId: batchId, tileSize: _tileSize!);
+      await api.startDetection(
+        batchId: batchId,
+        tileSize: _tileSize!,
+        operator: operator,
+        confirmTileSize: confirmTileSize,
+      );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(MaterialPageRoute(
         builder: (_) => DetectionScreen(batchId: batchId, tileSize: _tileSize!),
@@ -46,6 +66,27 @@ class _StartScreenState extends State<StartScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _starting = false);
+      if (e.code == 'tile_size_mismatch' && !confirmTileSize) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Different tile size'),
+            content: Text(e.message),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Continue')),
+            ],
+          ),
+        );
+        if (confirmed == true && mounted) {
+          await _start(confirmTileSize: true);
+        }
+        return;
+      }
       showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
@@ -105,6 +146,19 @@ class _StartScreenState extends State<StartScreen> {
               ],
             ),
             const SizedBox(height: 32),
+            TextFormField(
+              key: const ValueKey('operator'),
+              controller: _operatorController,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'Operator name',
+                border: OutlineInputBorder(),
+              ),
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? 'Enter operator name'
+                  : null,
+            ),
+            const SizedBox(height: 16),
             TextFormField(
               key: const ValueKey('batch-id'),
               controller: _batchController,

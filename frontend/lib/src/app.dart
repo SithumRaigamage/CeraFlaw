@@ -36,11 +36,17 @@ class _CeraFlawAppState extends State<CeraFlawApp> {
   }
 
   CeraFlawApi _buildApi() => CeraFlawApi(
-      baseUrl: widget.settings.backendUrl, client: widget.httpClient);
+        baseUrl: widget.settings.backendUrl,
+        client: widget.httpClient,
+        apiKey: widget.settings.apiKey,
+      );
 
   void _onSettingsChanged() {
     setState(() {
-      if (_api.baseUrl != widget.settings.backendUrl) _api = _buildApi();
+      if (_api.baseUrl != widget.settings.backendUrl ||
+          _api.apiKey != widget.settings.apiKey) {
+        _api = _buildApi();
+      }
     });
   }
 

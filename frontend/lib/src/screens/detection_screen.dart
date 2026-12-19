@@ -88,9 +88,10 @@ class _DetectionScreenState extends State<DetectionScreen> {
       final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
       if (verdict != null) {
-        messenger.showSnackBar(SnackBar(
-          content: Text('Batch ${widget.batchId} saved: $verdict'),
-        ));
+        final text = verdict == 'INCOMPLETE'
+            ? 'Batch ${widget.batchId} saved as INCOMPLETE: run not finished'
+            : 'Batch ${widget.batchId} saved: $verdict';
+        messenger.showSnackBar(SnackBar(content: Text(text)));
       }
     } on ApiException catch (e) {
       if (!mounted) return;

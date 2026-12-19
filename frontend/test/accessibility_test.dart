@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
 
@@ -26,6 +27,8 @@ void main() {
           await tester.tap(find.text(tab).last);
           await tester.pumpAndSettle();
           if (tab == 'Inspect') {
+            await tester.enterText(
+                find.byKey(const ValueKey('spot-operator')), 'Nimal');
             await tester.tap(find.text('Try Sample Tile'));
             await tester.pumpAndSettle();
           }

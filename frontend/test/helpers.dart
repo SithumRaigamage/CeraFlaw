@@ -10,9 +10,84 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// A 1x1 transparent PNG, valid for `Image.memory` in widget tests.
+const List<int> tinyPng = [
+  137,
+  80,
+  78,
+  71,
+  13,
+  10,
+  26,
+  10,
+  0,
+  0,
+  0,
+  13,
+  73,
+  72,
+  68,
+  82,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  1,
+  8,
+  6,
+  0,
+  0,
+  0,
+  31,
+  21,
+  196,
+  137,
+  0,
+  0,
+  0,
+  10,
+  73,
+  68,
+  65,
+  84,
+  120,
+  156,
+  99,
+  0,
+  1,
+  0,
+  0,
+  5,
+  0,
+  1,
+  13,
+  10,
+  45,
+  180,
+  0,
+  0,
+  0,
+  0,
+  73,
+  69,
+  78,
+  68,
+  174,
+  66,
+  96,
+  130,
+];
+
 /// A tiny in-memory stand-in for the CeraFlaw backend.
 class FakeBackend {
   bool online = true;
+  String? requiredApiKey;
+  String? lastApiKey;
+  final List<Map<String, dynamic>> notes = [];
+  Map<String, dynamic>? handoffResponse;
   bool running = false;
   String activeModel = 'model_n.pt';
   String? batchId;
@@ -28,6 +103,9 @@ class FakeBackend {
   Map<String, dynamic> thresholds = Map.of(defaultThresholds);
   bool thresholdsCustomised = false;
   Map<String, dynamic>? lastThresholdsBody;
+  String? lastOperator;
+  bool retakeNext = false;
+  final Map<String, Set<String>> batchTileSizes = {};
 
   static const defaultThresholds = <String, dynamic>{
     'detection': 0.25,
@@ -35,7 +113,7 @@ class FakeBackend {
     'fail': 0.6,
     'crack_always_fails': false,
     'run_fail_defects': 5,
-    'rule_version': '2026.12-1',
+    'rule_version': '2026.12-2',
   };
 
   int get _total => counts.values.fold<int>(0, (a, b) => a + b);
@@ -73,6 +151,122 @@ class FakeBackend {
         'alert': running && _lineVerdict == 'FAIL',
         'run_fail_defects': thresholds['run_fail_defects'],
       };
+
+  int _countOf(List<Map<String, dynamic>> rows, String field) =>
+      rows.fold<int>(0, (s, r) => s + ((r[field] as num?)?.toInt() ?? 0));
+
+  Map<String, dynamic> _group(List<Map<String, dynamic>> rows, String field) {
+    final result = <String, dynamic>{};
+    for (final row in rows) {
+      final key = (row[field] as String? ?? '').trim().isEmpty
+          ? 'unknown'
+          : row[field] as String;
+      final entry = (result[key] ??= {
+        'records': 0,
+        'verdicts': <String, int>{},
+        'defects': 0,
+      }) as Map<String, dynamic>;
+      entry['records'] = (entry['records'] as int) + 1;
+      final v = (row['final_verdict'] ?? 'INCOMPLETE') as String;
+      final verdicts = entry['verdicts'] as Map<String, int>;
+      verdicts[v] = (verdicts[v] ?? 0) + 1;
+      entry['defects'] = (entry['defects'] as int) +
+          _countOf([row], 'edge_chipping_count') +
+          _countOf([row], 'surface_defect_count') +
+          _countOf([row], 'line_crack_count');
+    }
+    return result;
+  }
+
+  Map<String, dynamic> _batch(String raw, {bool includeDemo = false}) {
+    final norm = raw.trim().toUpperCase();
+    final rows = history
+        .where((r) =>
+            (r['batch_id'] as String? ?? '').trim().toUpperCase() == norm &&
+            r['deleted_at'] == null &&
+            (includeDemo || (r['is_demo'] ?? 0) == 0))
+        .toList();
+    final verdicts = {
+      'PASS': 0,
+      'REVIEW': 0,
+      'FAIL': 0,
+      'INCOMPLETE': 0,
+    };
+    for (final r in rows) {
+      final v = (r['final_verdict'] ?? 'INCOMPLETE') as String;
+      verdicts[v] = (verdicts[v] ?? 0) + 1;
+    }
+    String? disposition;
+    String? message;
+    if (rows.isEmpty) {
+      message = 'No production records';
+    } else if (verdicts['FAIL']! > 0) {
+      disposition = 'FAIL';
+    } else if (rows.any((r) => r['final_verdict'] == 'REVIEW')) {
+      disposition = 'REVIEW';
+    } else if (rows.any((r) => r['status'] != 'completed')) {
+      disposition = 'INCOMPLETE';
+    } else {
+      disposition = 'PASS';
+    }
+    final openReviews = rows
+        .where(
+            (r) => r['final_verdict'] == 'REVIEW' && r['status'] == 'completed')
+        .map((r) => r['id'] as int)
+        .toList();
+    return {
+      'batch_id': norm,
+      'disposition': disposition,
+      'message': message,
+      'records': rows,
+      'verdict_counts': verdicts,
+      'open_reviews': openReviews,
+      'tile_sizes': rows.map((r) => r['tile_size']).toSet().toList(),
+      'by_station': _group(rows, 'station'),
+      'by_shift': _group(rows, 'shift'),
+      'corrections': const [],
+    };
+  }
+
+  Map<String, dynamic> _handoff() {
+    final rows = history.where((r) => r['deleted_at'] == null).toList();
+    final finished = rows.where((r) => r['status'] != 'running').toList();
+    final byVerdict = {
+      'PASS': 0,
+      'REVIEW': 0,
+      'FAIL': 0,
+      'INCOMPLETE': 0,
+    };
+    for (final r in finished) {
+      final v = (r['final_verdict'] ?? 'INCOMPLETE') as String;
+      byVerdict[v] = (byVerdict[v] ?? 0) + 1;
+    }
+    final openReviews = rows
+        .where((r) => r['verdict'] == 'REVIEW' && r['status'] == 'completed')
+        .map((r) => {...r, 'age_shifts': 1})
+        .toList();
+    return {
+      'shift': {
+        'name': 'A',
+        'date': '2026-12-19',
+        'starts_at': '2026-12-19T06:00:00+00:00',
+        'ends_at': '2026-12-19T14:00:00+00:00',
+      },
+      'inspections_by_verdict': byVerdict,
+      'defects_by_type': {
+        'edge_chipping_count': _countOf(finished, 'edge_chipping_count'),
+        'surface_defect_count': _countOf(finished, 'surface_defect_count'),
+        'line_crack_count': _countOf(finished, 'line_crack_count'),
+      },
+      'running': rows.where((r) => r['status'] == 'running').toList(),
+      'open_reviews': openReviews,
+      'incomplete_runs':
+          rows.where((r) => r['status'] == 'incomplete').toList(),
+      'notes': notes,
+      'message': finished.isEmpty ? 'No inspections this shift' : null,
+      'generated_at': '2026-12-19T14:00:00+00:00',
+    };
+  }
 
   Map<String, dynamic> get _summary {
     final edge = history.fold<int>(
@@ -121,18 +315,68 @@ class FakeBackend {
     http.Response json(Object body, [int status = 200]) =>
         http.Response(jsonEncode(body), status,
             headers: {'content-type': 'application/json'});
-    final inspectionPath =
-        RegExp(r'^/api/inspections/(\d+)(/resolve)?$').firstMatch(
-      request.url.path,
-    );
+    lastApiKey = request.headers['X-API-Key'] ?? request.headers['x-api-key'];
+    if (requiredApiKey != null &&
+        request.url.path != '/api/health' &&
+        lastApiKey != requiredApiKey) {
+      return json({'error': 'API key is required'}, 401);
+    }
+    final inspectionPath = RegExp(
+      r'^/api/inspections/(\d+)(?:/(resolve|restore|takeover|image))?$',
+    ).firstMatch(request.url.path);
     if (inspectionPath != null) {
       final row = _row(int.parse(inspectionPath.group(1)!));
+      final action = inspectionPath.group(2);
       if (row == null) return json({'error': 'Inspection not found'}, 404);
-      if (inspectionPath.group(2) == null && request.method == 'GET') {
+      if (action == 'image' && request.method == 'GET') {
+        if ((row['image_path'] as String? ?? '').isEmpty) {
+          return json(
+              {'error': 'No evidence image is stored for this inspection'},
+              404);
+        }
+        return http.Response.bytes(tinyPng, 200,
+            headers: {'content-type': 'image/png'});
+      }
+      if (action == null && request.method == 'GET') {
         return json(row);
       }
-      if (inspectionPath.group(2) != null && request.method == 'POST') {
-        final body = jsonDecode(request.body) as Map;
+      final body = request.body.isEmpty
+          ? <String, dynamic>{}
+          : (jsonDecode(request.body) as Map).cast<String, dynamic>();
+      if (action == null && request.method == 'DELETE') {
+        for (final field in ['reason', 'deleted_by']) {
+          if ((body[field] as String? ?? '').trim().isEmpty) {
+            return json({'error': '$field is required'}, 400);
+          }
+        }
+        if (row['deleted_at'] != null) {
+          return json({'error': 'Inspection is already deleted'}, 409);
+        }
+        row
+          ..['deleted_at'] = '2026-12-19T12:00:00+00:00'
+          ..['deleted_by'] = body['deleted_by']
+          ..['delete_reason'] = body['reason'];
+        return json(row);
+      }
+      if (action == 'restore' && request.method == 'POST') {
+        if (row['deleted_at'] == null) {
+          return json({'error': 'Inspection is not deleted'}, 409);
+        }
+        row
+          ..['deleted_at'] = null
+          ..['deleted_by'] = null
+          ..['delete_reason'] = null;
+        return json(row);
+      }
+      if (action == 'takeover' && request.method == 'POST') {
+        final operator = (body['operator'] as String? ?? '').trim();
+        if (operator.isEmpty) {
+          return json({'error': 'operator is required'}, 400);
+        }
+        row['operator'] = operator;
+        return json(row);
+      }
+      if (action == 'resolve' && request.method == 'POST') {
         final verdict = (body['verdict'] as String? ?? '').toUpperCase();
         if (verdict != 'PASS' && verdict != 'FAIL') {
           return json({'error': 'verdict must be PASS or FAIL'}, 400);
@@ -153,6 +397,14 @@ class FakeBackend {
           ..['resolved_at'] = '2026-12-19T11:00:00+00:00';
         return json(row);
       }
+    }
+    if (request.method == 'GET' &&
+        request.url.path.startsWith('/api/batches/') &&
+        request.url.path != '/api/batches/merge') {
+      final raw = Uri.decodeComponent(
+          request.url.path.substring('/api/batches/'.length));
+      final includeDemo = request.url.queryParameters['include_demo'] == 'true';
+      return json(_batch(raw, includeDemo: includeDemo));
     }
     switch (key) {
       case 'GET /api/health':
@@ -183,6 +435,30 @@ class FakeBackend {
         return json({'active_model': activeModel});
       case 'POST /api/inspect/image':
         final body = jsonDecode(request.body) as Map;
+        final operator = (body['operator'] as String? ?? '').trim();
+        if (operator.isEmpty) {
+          return json({'error': 'operator is required'}, 400);
+        }
+        lastOperator = operator;
+        if (retakeNext) {
+          retakeNext = false;
+          return json({
+            'verdict': 'RETAKE',
+            'ai_verdict': null,
+            'reason': 'Photo is blurred (hold steady and retake)',
+            'quality': {
+              'ok': false,
+              'reason': 'Photo is blurred (hold steady and retake)',
+              'blur_score': 5.0,
+              'mean_brightness': 120.0,
+              'tiles': 1,
+            },
+            'batch_id': body['batch_id'] ?? 'SPOT-01',
+            'tile_size': body['tile_size'] ?? '60x60',
+            'inspection_id': null,
+            'saved': false,
+          });
+        }
         history.insert(0, {
           'id': history.length + 1,
           'batch_id': body['batch_id'] ?? 'SPOT-01',
@@ -194,6 +470,7 @@ class FakeBackend {
           'verdict': 'FAIL',
           'ai_verdict': 'FAIL',
           'final_verdict': 'FAIL',
+          'operator': operator,
           'rule_version': thresholds['rule_version'],
           'edge_chipping_count': 1,
           'surface_defect_count': 0,
@@ -202,6 +479,9 @@ class FakeBackend {
         return json({
           'verdict': 'FAIL',
           'ai_verdict': 'FAIL',
+          'saved': true,
+          'operator': operator,
+          'quality': {'ok': true, 'reason': null, 'tiles': 1},
           'rule_version': thresholds['rule_version'],
           'thresholds': _thresholdsPayload,
           'inspection_id': history.first['id'],
@@ -302,9 +582,28 @@ class FakeBackend {
           return json({'error': 'Detection is already running'}, 409);
         }
         final body = jsonDecode(request.body) as Map;
+        final operator = (body['operator'] as String? ?? '').trim();
+        if (operator.isEmpty) {
+          return json({'error': 'operator is required'}, 400);
+        }
+        final requestedBatch = body['batch_id'] as String;
+        final requestedTile = body['tile_size'] as String;
+        final sizes = batchTileSizes.putIfAbsent(requestedBatch, () => {});
+        if (sizes.isNotEmpty &&
+            !sizes.contains(requestedTile) &&
+            body['confirm_tile_size'] != true) {
+          return json({
+            'error':
+                'Batch $requestedBatch was recorded with tile size ${sizes.join(', ')}; confirm to use $requestedTile',
+            'warning': 'tile_size_mismatch',
+            'existing_tile_sizes': sizes.toList(),
+          }, 409);
+        }
+        sizes.add(requestedTile);
+        lastOperator = operator;
         running = true;
-        batchId = body['batch_id'] as String;
-        tileSize = body['tile_size'] as String;
+        batchId = requestedBatch;
+        tileSize = requestedTile;
         openRunId = history.length + 1;
         history.insert(0, {
           'id': openRunId,
@@ -313,6 +612,7 @@ class FakeBackend {
           'started_at': '2026-12-18T10:00:00+00:00',
           'ended_at': null,
           'source_type': 'line',
+          'operator': operator,
           'status': 'running',
           'verdict': 'INCOMPLETE',
           'ai_verdict': null,
@@ -347,9 +647,17 @@ class FakeBackend {
         return json({'error': 'No frame available yet'}, 404);
       case 'GET /api/history':
         final verdict = request.url.queryParameters['verdict'];
-        return json(verdict == null
-            ? history
-            : history.where((r) => r['verdict'] == verdict).toList());
+        final includeDemo =
+            request.url.queryParameters['include_demo'] == 'true';
+        final includeDeleted =
+            request.url.queryParameters['include_deleted'] == 'true';
+        return json(history.where((r) {
+          if (!includeDeleted && r['deleted_at'] != null) return false;
+          if (!includeDemo && ((r['is_demo'] as num?) ?? 0) != 0) return false;
+          return verdict == null || r['verdict'] == verdict;
+        }).toList());
+      case 'GET /api/handoff':
+        return json(handoffResponse ?? _handoff());
       case 'GET /api/settings/thresholds':
         return json(_thresholdsPayload);
       case 'PUT /api/settings/thresholds':
@@ -435,10 +743,26 @@ Map<String, dynamic> historyRow({
   int crack = 0,
   String status = 'completed',
   String? aiVerdict,
+  String operator = 'Nimal',
+  String station = 'station-1',
+  String shift = 'A',
+  bool isDemo = false,
+  String? imagePath,
+  String? deletedAt,
+  String? deletedBy,
+  String? deleteReason,
 }) =>
     {
       'id': id,
       'batch_id': batchId,
+      'operator': operator,
+      'station': station,
+      'shift': shift,
+      'is_demo': isDemo ? 1 : 0,
+      'image_path': imagePath,
+      'deleted_at': deletedAt,
+      'deleted_by': deletedBy,
+      'delete_reason': deleteReason,
       'tile_size': '30x30',
       'started_at': '2026-12-01T08:00:00+00:00',
       'ended_at': null,

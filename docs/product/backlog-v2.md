@@ -2,9 +2,187 @@
 
 New user stories for the next stage of the product: a mobile-first app, a much better dataset and model, a redesigned UI and the features that turn CeraFlaw into a complete product. The reasoning and the phased plan are in [v2 recommendations](v2-recommendations.md).
 
-This backlog has **131 stories** in 15 epics (Must 61, Should 45, Could 25). Epic 25 is the MVP+ release scoped in [MVP+ scope](mvp-plus-scope.md); build it first. It continues the numbering of [user stories](user-stories.md), which holds the 1.x stories (epics 1 to 10). All stories here start as **To do**. When a story is built, move it into `user-stories.md` with its status, or update its status here.
+This backlog has **133 stories** in 15 epics (Must 62, Should 45, Could 26). Epic 25 is the MVP+ release scoped in [MVP+ scope](mvp-plus-scope.md); build it first. It continues the numbering of [user stories](user-stories.md), which holds the 1.x stories (epics 1 to 10). Stories start as **To do**. When a story is built, move it into `user-stories.md` with its status, or update its status here.
 
 Personas are described in [personas](personas.md). Format and conventions follow the `write-user-story` skill.
+
+## Product audit and sprint scope (2026-12-19)
+
+**Role:** Senior Business Analyst and Product Owner.
+**Goal audited:** a product that is ready to sell as a mobile plus desktop ceramic tile QC tool.
+
+The 1.x stories and the 2.0 backlog cover the product well from end to end: line
+inspection, photo spot-check, history, mobile foundation, accounts, dataset, model,
+reporting, alerts, security and localisation. They were not a release plan: 62 stories
+were Must and no Must list can be built in one sprint. This section records the gaps
+found, the edge cases missing from the rules, and the sprint slices that turn the
+backlog into a buildable plan.
+
+### Audit findings
+
+| # | Finding | Fix in this file |
+|---|---|---|
+| G1 | 62 Must stories are not sequenced, so the next sprint is not clear. | Sprint 1 and Sprint 2 below, each with Must / Should / Could and acceptance criteria. |
+| G2 | Epic 25 status was out of date. Now CF-2501, CF-2502 and CF-2503 are Done. CF-2504 to CF-2509 are built on the backend and partly in the app (operator fields, RETAKE, tile-size confirm, INCOMPLETE message); batch page, handoff screen, evidence view, Deleted items and API key setting are still open. | Story statuses updated to match the code; the open app parts stay in Sprint 1 below. |
+| G3 | CF-1602 says a tile fails on "any defect above the severity threshold", which disagrees with ADR 0010 (rule order, box merge, crack rule). | CF-1602 now refers to `verdict.py` and CF-2501. |
+| G4 | No story lets a supervisor override a RETAKE (for example a dark glaze that looks under-exposed), so a good photo can be blocked with no path forward. | New CF-2511 (Could in Sprint 1). |
+| G5 | No story covers licence and store readiness. Ultralytics weights are AGPL-3.0 unless a commercial licence is bought, and the app stores need metadata, privacy declarations and signed builds. This blocks sale, not just code. | New CF-2510 (Must in Sprint 2). |
+| G6 | The desktop product still needs a terminal to start the backend and has no backup, so it is not yet sellable to a plant PC. CF-1007, CF-2105 and CF-2308 exist but sit outside any release slice. | Put in Sprint 2 Must. |
+| G7 | The jobs that make a mobile product trustworthy are the API key (CF-2509) and the offline queue (CF-1107). CF-2509 is in Sprint 1; CF-1107 needs its own slice after the Epic 25 schema lands. | CF-2509 in Sprint 1, CF-1107 as Sprint 2 Should. |
+| G8 | Existing history rows were saved before batch normalisation and with an old verdict rule. A naive migration can merge two real batches or re-label old records. | New rule B9 and B10, and CF-2504 acceptance criterion. |
+| G9 | Mobile performance and failure limits are missing from acceptance criteria (spot-check time, upload limit, offline error). | Added to Sprint 1 and Sprint 2 criteria. |
+| G10 | No story for station clock drift, but shifts, handoffs and exports rely on the station's clock. | New rule S14, added to CF-2505 criteria. |
+
+### Edge cases added to the verdict, handoff and batch rules
+
+These extend the tables in [MVP+ scope](mvp-plus-scope.md) section 2.
+
+#### PASS / REVIEW / FAIL rules
+
+| # | Edge case | Rule |
+|---|---|---|
+| V15 | Confidence exactly at `review_conf` (0.40). | A non-crack at 0.40 counts as a review-level defect: one is REVIEW, two are FAIL. A non-crack below 0.40 is ignored for the verdict. Crack bounds stay 0.25 to < 0.60 = REVIEW, >= 0.60 = FAIL. |
+| V16 | Thresholds or model change while a line run is in progress. | The run keeps the thresholds and model recorded at start; the final verdict uses those saved values, and the change is noted in the record. |
+| V17 | A line run stops (by button, crash or camera error) after zero frames were processed. | Status INCOMPLETE, never PASS. A run with zero inspected frames cannot have a PASS verdict. |
+| V18 | The model fails to load, the class file is missing or the classes do not match the model. | Return an error with no verdict and save nothing. Never fall back to PASS. |
+| V19 | A crack is seen in several frames of the same defect with different confidences. | The tracker keeps one defect and the highest confidence seen (not the last frame). |
+| V20 | One defect is split into two boxes of the same class with IoU between 0.3 and 0.5. | Merge same-class boxes with IoU >= 0.3 or one box mostly inside another, so one long crack does not count as two and force FAIL. |
+| V21 | A reviewed record is resolved PASS, then new evidence arrives on the same batch. | Resolution is kept, but the batch disposition is recalculated; a supervisor can reopen the resolution with a reason and the change is logged. |
+| V22 | Corrupt, unreadable, truncated, animated or very small (< 320 px) image upload. | Return RETAKE or a 400 error with a plain message; nothing is saved. |
+| V23 | A demo row saved before the `is_demo` column existed, or saved by an old client with no flag. | Treat unknown source in old rows as production; demo rows are identified by `source_type` and can be marked by a supervisor. |
+| V24 | A run is taken over at shift change. | Final verdict uses the start thresholds and covers the whole run; operator change time is stored so the run can be split by operator for reports. |
+| V25 | A supervisor needs to accept a photo the quality gate rejected (for example a dark glaze looks under-exposed). | Only a supervisor can continue; the record is saved with an override flag, who, when, the original gate reason and the new verdict. Never silent. |
+
+#### Shift handoffs
+
+| # | Edge case | Rule |
+|---|---|---|
+| S9 | One run spans two or three shifts. | The run belongs to the shift in which it started; each later handoff shows it as a carry-over, not as a new inspection. |
+| S10 | Open REVIEWs are older than the last shift. | Every open REVIEW appears on each handoff until resolved, with its age in shifts. |
+| S11 | A shift has no inspections (line stopped, holiday). | Handoff still opens and shows "No inspections this shift" with the shift name and dates. |
+| S12 | Handoff is viewed while the backend is offline or after a restart. | Handoff is built from stored records on any device and does not depend on a live event or the previous operator's app. |
+| S13 | Operator name is missing or changed mid-shift. | Name is required before a shift starts; a change requires the new name and logs the time, and old records keep the old name. |
+| S14 | Station clock drifts or a daylight-saving jump occurs. | Station warns when its clock differs from a time source by more than a few minutes; shifts use the configured time zone and stored shift names, so history is not re-tagged. |
+| S15 | Notes have no author, or a safety issue is left in a note. | Notes store author and time; notes are shown on the handoff, and a "carry over" flag keeps an unresolved note on every later handoff. |
+
+#### Batch traceability
+
+| # | Edge case | Rule |
+|---|---|---|
+| B9 | Non-breaking spaces, zero-width characters or tabs in a pasted batch ID. | Remove all whitespace and invisible characters, trim, upper-case and collapse inner spaces before saving. |
+| B10 | History rows saved before normalisation (for example `b-001` and `B-001` both exist). | Do not rewrite old rows automatically. Search and batch view match on the normalised ID, and a supervisor can merge duplicates with a logged correction. |
+| B11 | A batch has records from more than one line, station, shift or day. | Batch view groups by line, station, shift and day, and the batch disposition covers all of them. |
+| B12 | A new spot-check or run is added to a batch that was already finished or shipped. | Allowed; the disposition is recalculated and the change is recorded (who, when, record ID). |
+| B13 | A batch has only demo or soft-deleted records. | Excluded from production counts; the batch view shows "No production records" instead of PASS. |
+| B14 | A batch ID contains `/`, `..`, quotes or is very long. | Reject at input with a clear message; IDs used in URLs and file paths are encoded and validated on the server. |
+| B15 | An exported report is used months later in a customer claim. | Report includes record IDs, rule version, model name and checksum, and the export time; later corrections do not silently change the saved file. |
+
+### Sprint 1 (next two weeks): close MVP+ — "a verdict you can sell"
+
+Goal: every PASS, REVIEW and FAIL is trustworthy and traceable to a batch, shift, person and model, on desktop and on a phone that controls a station.
+
+**Status (2026-12-19):** CF-2502 is Done, with backend and app tests. CF-2504 to CF-2509 backend is Done. The app has operator fields, RETAKE handling, tile-size confirmation, the INCOMPLETE message, a batch view, a shift handoff screen with take over, the spot-check evidence image, the History Show demo data toggle, Deleted items with restore, and the API key setting. Open app parts: batch merge and batch ID correction, the clock-drift warning, the secure-store plugin for the API key, marking old demo rows, and shift-end handoff generation.
+
+#### Must
+
+**CF-2502 Photo quality gate and no-false-PASS check** — Done. Acceptance criteria:
+
+- Given a jpeg, png or heic photo that is blurred, too dark, over-exposed or has no tile, when it is posted to `/api/inspect/image`, then the API returns `RETAKE` with a plain reason and saves nothing (V1, V6, V22).
+- Given a run starts and processes zero frames before stop, crash or camera error, then it is saved as `incomplete`, never `pass` (V17).
+- Given the model cannot load or classes do not match, then the API returns an error and no verdict (V18).
+- Given an upload over `CERAFLAW_MAX_UPLOAD_MB` (default 20), then the API returns 413 with a message.
+- Uploads accept JPEG, PNG and HEIC with EXIF rotation applied (V13).
+
+**CF-2504 Normalised batch IDs and a batch view** (add B9, B10, B11, B12, B13, B14)
+
+- Given `b-001` with a trailing space, `B-001` and a value with a non-breaking space, when saved, then they all become `B-001`; optional `CERAFLAW_BATCH_PATTERN` rejects a bad ID with a message (B1, B9).
+- Given two old rows with different case, when I search either spelling, then both appear; nothing is rewritten silently, and a supervisor can merge them with a logged correction (B10).
+- Given `GET /api/batches/{id}`, then it returns all production records grouped by station, line, shift and day, counts by verdict, and one disposition: worst final verdict with open REVIEWs shown (B2, B11).
+- Given a new record is added to a finished batch, then the disposition is recalculated and the addition is logged (B12).
+- Given a batch has only demo or deleted records, then it shows "No production records" (B13).
+- Given a batch ID with `/`, `..` or over the length limit, then it is rejected at input and encoded in URLs (B14).
+- Given a batch exists with another tile size, when I start a new run, then I see a warning and must confirm (B3).
+- History search by batch ID and date range queries the whole database with pagination (B7).
+
+**CF-2505 Operator, station and shift on every record** (add S13, S14)
+
+- Given I have no operator name saved, when I start a shift, then I must enter one; it is sent with every inspection and can be changed mid-shift with the change time logged (S6, S13).
+- Given `CERAFLAW_STATION_NAME` and `CERAFLAW_TIMEZONE` are set, then every line run stores the station and spot-checks store the device name (S3).
+- Given `CERAFLAW_SHIFTS` (default `A=06:00-14:00,B=14:00-22:00,C=22:00-06:00`), then an overnight shift is assigned by its start date and history is never re-tagged when the setting changes (S2, S8).
+- Given the station clock differs from a reference by more than 5 minutes, then the app shows a warning (S14).
+
+**CF-2506 Shift handoff summary** (add S9 to S12, S15)
+
+- Given the last shift had records, then the Handoff screen shows inspections by verdict, defects by type, open REVIEWs (including older ones with age in shifts), INCOMPLETE runs, any running run, and notes with author and time (S4, S10, S15).
+- Given a run is still running, then I can take it over (operator change logged with time) or finish it; the run stays with its start shift (S1, S9).
+- Given the last shift had no records, then the screen shows "No inspections this shift" with the shift name and dates, not an error (S11).
+- Given the backend restarted, then the handoff is rebuilt from stored records on any device (S12).
+- Reachable from the Dashboard on phone and desktop; the summary is generated at shift end even if nobody opens it (S7).
+
+**CF-2507 Evidence and demo separation**
+
+- Given a saved spot-check, then its annotated JPEG is stored under the data folder and served by `GET /api/inspections/{id}/image`; History opens it (B8).
+- Given a sample tile, demo video or training run, then it is saved with `is_demo = true` and excluded from KPIs, batch views and exports unless "Show demo data" is on (V14); a supervisor can mark an old demo row (V23).
+- Given a demo row is shown in the list, then it has a clear DEMO badge.
+
+**CF-2508 Protect history from loss** (add B15)
+
+- Given I delete one record with a reason, then it moves to Deleted items for 30 days and can be restored (B6, CF-506).
+- Given "Clear all history", then it is gone from History and only works with `CERAFLAW_ALLOW_PURGE=true`, after an automatic CSV export.
+- Given I correct a batch ID, then the old value and who changed it are kept (B5).
+- Given an exported report, then it contains record IDs, rule version, model name and checksum, and export time (B15).
+
+**CF-2509 API key for station access**
+
+- Given `CERAFLAW_API_KEY` is set, then every `/api/*` route except `/api/health` returns 401 without a matching `X-API-Key` header.
+- Given a correct key, then the app sends it on every request from Settings; on mobile it is kept in secure storage.
+- The key is never written to logs, exports or history.
+
+#### Should
+
+| ID | Story | Acceptance criteria |
+|---|---|---|
+| CF-505 / CF-1805 | Export CSV to a file | Given filtered history, when I tap Export, then a CSV file is saved or shared with the visible rows and all fields: UTC and local time, AI and final verdict, operator, shift, station, model, rule version; demo and deleted rows excluded. |
+| CF-603 / S5 | Notes on the backend | Given I add a note during or after a run, when I save it, then it is stored through `/api/notes` with author and time, is visible on every device, and can link to a batch or inspection and appear on the handoff. |
+| CF-1709 | Empty, loading and error states | Given an empty list, loading state or failed request, then the screen shows a designed state with a retry action, tested at 390x844 and 1400x1000. |
+
+#### Could
+
+| ID | Story | Acceptance criteria |
+|---|---|---|
+| CF-2511 | Override a RETAKE with a reason | Given a photo is blocked by the quality gate, then a supervisor can continue with a reason; the record is saved with the override, who, when and the gate's original reason. Never silent (V25). |
+| CF-305 | Defect limit banner and sound | Given a threshold is set and a run passes it, then the app shows a banner and plays a sound once. |
+| CF-1209 | Scan batch barcode or QR | Given I scan a code, then the normalised batch ID is filled and checked against `CERAFLAW_BATCH_PATTERN`. |
+
+#### Won't in Sprint 1
+
+Sign-in, cloud sync, on-device model, tile counting, per-tile verdicts, MLOps
+registry, PLC/MES, fleet management.
+
+### Sprint 2 (following two weeks): "sellable desktop and mobile foundation"
+
+Goal: a plant can install it without a terminal, and a phone can connect safely to a station.
+
+| Priority | ID | Story | Acceptance criteria |
+|---|---|---|---|
+| Must | CF-1007 / CF-2105 | Desktop installer and backend service | Given I install the desktop release, then the bundled backend starts with the app (or as a system service) and stops on quit; a power cut restarts it. |
+| Must | CF-2308 | Backup and restore | Nightly backups of the database and images with 30-day retention; restore is documented and tested each release. |
+| Must | CF-2201 | Encrypted connections | TLS for cloud/on-prem; stations use TLS or a pinned certificate on the LAN. |
+| Must | CF-2206 | Dependency and secret scanning | CI runs pip-audit, dart pub outdated, CodeQL and secret scanning; fails on high-severity findings. |
+| Must | CF-2510 | Release licence and store readiness | Written licence decision for Ultralytics weights (commercial licence, AGPL release or another detector) recorded in an ADR; dependency licence list; signed iOS/Android/desktop builds; store metadata, privacy declaration and screenshots ready. |
+| Must | CF-1101 / CF-1102 / CF-1103 | Mobile app shell | Signed iOS and Android builds from the same tag; bottom navigation on phones, side rail over 840 px; widget tests at phone, tablet and desktop. |
+| Should | CF-1107 | Offline queue for phone spot-checks | Offline spot-checks are saved on the device as Pending sync, upload automatically when the station returns, and conflicts are shown. |
+| Should | CF-1601 / CF-1602 | Tile count and per-tile verdict | Each tile gets an ID and a verdict from `verdict.py`; batch shows defect rate; replaces the interim line-run rule (V11). |
+| Should | CF-1604 | Stronger tracker | ByteTrack or BoT-SORT reduces double counts by at least 50% on reference videos. |
+| Should | CF-1804 (lite) | Batch report PDF | One page per batch with disposition, verdict mix, defect counts, evidence images, model and rule version. |
+| Could | CF-1705 / CF-1706 | Colour-blind-safe colours, glove-sized targets | Defect classes pass a colour-blind simulation and carry icons; primary actions are at least 56 dp. |
+
+### Definition of Ready for any story in this backlog
+
+A story can enter a sprint only when it has: a persona and benefit, acceptance criteria in
+Given / When / Then form with at least one failure or edge path, the API and schema impact
+named, the docs that must change listed, and a test path that needs no camera, real model,
+network or display.
 
 ## Epics
 
@@ -161,6 +339,8 @@ Personas are described in [personas](personas.md). Format and conventions follow
 | CF-2507 | Evidence and demo separation for spot-checks | Supervisor | Must |
 | CF-2508 | Protect history from loss | Supervisor | Must |
 | CF-2509 | API key for station access | Maintainer | Must |
+| CF-2510 | Release licence and store readiness | Plant manager | Must |
+| CF-2511 | Override a RETAKE with a reason | Supervisor | Could |
 
 ---
 
@@ -619,7 +799,8 @@ Turn raw detections into reliable per-tile verdicts and measurements.
 
 *Priority:* Must · *Status:* To do
 
-- Given a tile has any defect above the severity threshold, then it is marked fail; the batch shows defect rate as failed/inspected.
+- Given a tile has any defect, then its per-tile verdict is computed by `verdict.py` using the ADR 0010 / CF-2501 rules (same thresholds, box merge and crack rule as spot-checks); the batch shows defect rate as failed/inspected.
+- The batch rule is FAIL at `CERAFLAW_RUN_FAIL_DEFECTS` only until this story lands.
 
 ### CF-1603 Tile grading
 
@@ -1223,7 +1404,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Supervisor, **I want** every PASS / REVIEW / FAIL to come from the same documented rules and to record how it was reached, **so that** results are consistent and defensible.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Done (`verdict.py`, ADR 0010, runtime thresholds; open edge cases V16, V19, V20 covered in CF-2502/CF-2504)
 
 - Given a spot-check or line run, then the verdict is computed by one `verdict.py` module following ADR 0010.
 - Thresholds come from `CERAFLAW_CONFIDENCE` (0.25), `CERAFLAW_REVIEW_CONF` (0.40) and `CERAFLAW_FAIL_CONF` (0.60); severity labels use the same values.
@@ -1236,7 +1417,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Supervisor, **I want** crashed runs and unusable photos kept out of the pass rate, **so that** a PASS always means a tile was checked.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Done (backend quality gate, RETAKE, zero-frame run, model-load failure, HEIC/EXIF; app RETAKE card and operator fields)
 
 - Given a run starts, then it is stored with `status = running` and no verdict; on stop it becomes `completed` with a verdict.
 - Given the backend restarts with a run still running, then it becomes `incomplete` with counts so far and the app shows INCOMPLETE.
@@ -1257,7 +1438,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Supervisor, **I want** one ID and one page per batch listing every run and spot-check, **so that** I can trace a batch from line to warehouse.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Partial (backend done: normalisation, pattern, batch view, merge, tile-size warning, date search; app batch view done from History and detail; batch merge and record batch ID correction UI pending)
 
 - Batch IDs are trimmed, upper-cased and space-collapsed before saving; optional `CERAFLAW_BATCH_PATTERN` rejects non-matching IDs with a message.
 - `GET /api/batches/{id}` returns all records, counts by verdict and the batch disposition (worst final verdict, open REVIEWs shown).
@@ -1268,7 +1449,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Supervisor, **I want** to know who, where and in which shift each result was produced, **so that** handoffs and audits do not rely on memory.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Partial (backend done: operator required, station, shift and timezone; app operator entry on Start, Spot-Check, Live Line and Settings done; station clock-drift warning pending)
 
 - The operator types their name at shift start; it is sent with every inspection until sign-in (CF-1301) replaces it.
 - Stations have `CERAFLAW_STATION_NAME`; spot-checks record the device name.
@@ -1278,7 +1459,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As an** incoming Inspector, **I want** a summary of the last shift, **so that** I know what is running, unresolved and noted.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Partial (backend done: `GET /api/handoff`, notes, takeover; app Handoff screen done from Dashboard with empty state and take over; shift-end generation pending)
 
 - The Handoff screen shows the last shift's inspections by verdict, defects by type, any running run, open REVIEWs, INCOMPLETE runs and notes.
 - Given a run is still running, then I can take it over (operator change recorded with time) or finish it.
@@ -1288,7 +1469,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Supervisor, **I want** the annotated image kept with each saved spot-check and demo results kept out of production data, **so that** I can show evidence and trust the KPIs.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Partial (backend done: JPEG evidence, demo flags and filters, HEIC/EXIF; app evidence image and DEMO badge done in History and detail; History Show demo data toggle done; marking old demo rows pending)
 
 - A saved spot-check stores its annotated JPEG, served by `GET /api/inspections/{id}/image` and viewable from History.
 - Sample tile, demo video and training runs are saved with `is_demo = true` and excluded from KPIs, batch views and exports unless Show demo data is on.
@@ -1298,7 +1479,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Supervisor, **I want** deletions to be deliberate and reversible, **so that** the production record cannot be wiped by accident.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Partial (backend done: soft delete, restore, purge guard with CSV, batch corrections; app delete with reason, Deleted items and restore done, Clear all removed from History; batch ID correction UI pending)
 
 - A single record can be deleted with a reason and is restorable from Deleted items for 30 days.
 - Clear all history is removed from the History screen and only works with `CERAFLAW_ALLOW_PURGE=true`, after an automatic CSV export.
@@ -1308,7 +1489,25 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Maintainer, **I want** the station API to require a key, **so that** phones on plant Wi-Fi can use it and nobody else can.
 
-*Priority:* Must · *Status:* To do (supersedes CF-1008)
+*Priority:* Must · *Status:* Partial (backend done: API key check; app Settings key field sends `X-API-Key` and is saved with shared preferences; secure storage plugin on mobile pending) (supersedes CF-1008)
 
 - Given `CERAFLAW_API_KEY` is set, then every `/api/*` route except `/api/health` returns 401 without a matching `X-API-Key` header.
 - The app stores the key in Settings (secure storage on mobile) and sends it on every request.
+- The key is never written to logs, exports or history.
+
+### CF-2510 Release licence and store readiness
+
+**As a** Plant manager, **I want** the release to comply with model and app-store licences, **so that** I can legally sell and distribute the app.
+
+*Priority:* Must · *Status:* To do (Sprint 2)
+
+- Given the release uses Ultralytics weights, then a written decision (commercial licence, AGPL release or another detector) is recorded in an ADR and a dependency licence list is published.
+- Signed iOS, Android, macOS, Windows and Linux builds come from the same tag, with store metadata, privacy declarations and screenshots ready.
+
+### CF-2511 Override a RETAKE with a reason
+
+**As a** Supervisor, **I want** to continue when the quality gate rejects a usable photo, **so that** a dark or patterned glaze does not block a spot-check.
+
+*Priority:* Could · *Status:* To do (V25)
+
+- Given the quality gate returns RETAKE, when a supervisor overrides it with a reason, then the result is saved with the override flag, who, when, the original gate reason and the verdict; operators cannot override.

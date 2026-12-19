@@ -5,6 +5,7 @@ import '../app_scope.dart';
 import '../models/analytics_summary.dart';
 import '../theme/app_theme.dart';
 import '../widgets/backend_status.dart';
+import 'handoff_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -67,6 +68,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             _HeroBanner(onNavigateToInspect: widget.onNavigateToInspect),
+            const SizedBox(height: 12),
+            Card(
+              key: const ValueKey('handoff-card'),
+              child: ListTile(
+                leading: const Icon(Icons.swap_horiz),
+                title: const Text('Shift handoff'),
+                subtitle: const Text(
+                    'Last shift summary, open reviews, running runs and notes'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const HandoffScreen()),
+                ),
+              ),
+            ),
             const SizedBox(height: 16),
             FutureBuilder<AnalyticsSummary>(
               future: _summaryFuture,
@@ -360,11 +375,13 @@ class _VerdictMixCard extends StatelessWidget {
                       size: 18,
                       color: VerdictStyle.running.foreground(context)),
                   const SizedBox(width: 6),
-                  Text(
-                    summary.runningCount == 1
-                        ? '1 line run in progress'
-                        : '${summary.runningCount} line runs in progress',
-                    style: textTheme.bodyMedium,
+                  Expanded(
+                    child: Text(
+                      summary.runningCount == 1
+                          ? '1 line run in progress'
+                          : '${summary.runningCount} line runs in progress',
+                      style: textTheme.bodyMedium,
+                    ),
                   ),
                 ],
               ),

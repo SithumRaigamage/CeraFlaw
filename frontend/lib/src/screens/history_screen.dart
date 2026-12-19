@@ -6,6 +6,9 @@ import '../api/ceraflaw_api.dart';
 import '../app_scope.dart';
 import '../models/inspection.dart';
 import '../theme/app_theme.dart';
+import '../widgets/state_message.dart';
+import 'batch_screen.dart';
+import 'deleted_items_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key, this.onStartInspection});
@@ -21,20 +24,35 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<List<Inspection>>? _history;
   String _query = '';
   String _filter = 'all';
+  bool _showDemo = false;
   static final _date = DateFormat('yyyy-MM-dd HH:mm');
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _history ??= AppScope.of(context).api.history();
+    _history ??= AppScope.of(context).api.history(includeDemo: _showDemo);
   }
 
   void _reload() {
-    final future = AppScope.of(context).api.history();
+    final future = AppScope.of(context).api.history(includeDemo: _showDemo);
     setState(() {
       _history = future;
     });
   }
+
+  void _setShowDemo(bool value) {
+    setState(() {
+      _showDemo = value;
+      _history = AppScope.of(context).api.history(includeDemo: _showDemo);
+    });
+  }
+
+  FilterChip _demoChip() => FilterChip(
+        key: const ValueKey('show-demo'),
+        label: const Text('Show demo data'),
+        selected: _showDemo,
+        onSelected: _setShowDemo,
+      );
 
   Future<void> _exportCsv() async {
     try {
@@ -76,31 +94,60 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  Future<void> _clear() async {
-    final confirmed = await showDialog<bool>(
+  void _openBatch(String batchId) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => BatchScreen(initialBatchId: batchId),
+    ));
+  }
+
+  void _openDeleted() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => const DeletedItemsScreen(),
+    ));
+  }
+
+  /// Soft deletes one record with a reason; it can be restored for 30 days.
+  Future<void> _delete(Inspection r) async {
+    final scope = AppScope.of(context);
+    final input = await showDialog<({String reason, String name})>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Clear production history?'),
-        content: const Text('This permanently deletes every saved inspection.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Clear')),
-        ],
+      builder: (_) => _DeleteDialog(
+        initialName: scope.settings.operatorName,
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (input == null || !mounted) return;
     try {
-      await AppScope.of(context).api.clearHistory();
+      await scope.api.deleteInspection(
+        r.id,
+        reason: input.reason,
+        deletedBy: input.name,
+      );
+      await scope.settings.setOperatorName(input.name);
+      if (!mounted) return;
+      Navigator.of(context).pop(); // close the detail view
       _reload();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Moved to Deleted items')),
+      );
     } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+      if (!mounted) return;
+      if (e.statusCode == 404 || e.statusCode == 409) {
+        Navigator.of(context).pop();
+        _reload();
       }
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Could not delete'),
+          content: Text(e.message),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
     }
   }
 
@@ -127,6 +174,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
         inspection: r,
         dateFormat: _date,
         onResolve: r.isOpenReview ? (verdict) => _resolve(r, verdict) : null,
+        onDelete: () => _delete(r),
+        onOpenBatch: () => _openBatch(r.batchId),
       ),
     );
   }
@@ -195,8 +244,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
               onPressed: _reload,
               icon: const Icon(Icons.refresh)),
           IconButton(
-              tooltip: 'Clear history',
-              onPressed: _clear,
+              key: const ValueKey('open-batch-view'),
+              tooltip: 'Batch view',
+              onPressed: () => _openBatch(''),
+              icon: const Icon(Icons.layers_outlined)),
+          IconButton(
+              key: const ValueKey('open-deleted-items'),
+              tooltip: 'Deleted items',
+              onPressed: _openDeleted,
               icon: const Icon(Icons.delete_outline)),
         ],
       ),
@@ -208,7 +263,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           }
           if (snapshot.hasError) {
             final error = snapshot.error;
-            return _StatusMessage(
+            return StateMessage(
               key: const ValueKey('history-error'),
               icon: Icons.cloud_off,
               title: error is ApiException ? error.message : '$error',
@@ -222,20 +277,27 @@ class _HistoryScreenState extends State<HistoryScreen> {
           }
           final allRows = snapshot.data!;
           if (allRows.isEmpty) {
-            return _StatusMessage(
+            return StateMessage(
               key: const ValueKey('history-empty'),
               icon: Icons.inventory_2_outlined,
               title: 'No inspections yet',
               body: 'Finished spot-checks and line runs are listed here, '
                   'ready to search and export.',
-              action: widget.onStartInspection == null
-                  ? null
-                  : FilledButton.icon(
+              action: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.onStartInspection != null) ...[
+                    FilledButton.icon(
                       style: gloveButtonStyle(),
                       onPressed: widget.onStartInspection,
                       icon: const Icon(Icons.center_focus_strong_outlined),
                       label: const Text('Start an inspection'),
                     ),
+                    const SizedBox(height: 12),
+                  ],
+                  _demoChip(),
+                ],
+              ),
             );
           }
           final rows = _applyFilters(allRows);
@@ -275,6 +337,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                     setState(() => _filter = key),
                               ),
                             ),
+                          _demoChip(),
                         ],
                       ),
                     ),
@@ -283,7 +346,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
               Expanded(
                 child: rows.isEmpty
-                    ? const _StatusMessage(
+                    ? const StateMessage(
                         icon: Icons.filter_alt_off_outlined,
                         title: 'No matching inspections',
                         body: 'Clear the search or pick another filter.',
@@ -305,7 +368,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                         ? Icons.camera_alt_outlined
                                         : Icons.videocam_outlined),
                                     title:
-                                        Text('${r.batchId} (${r.tileSize} cm)'),
+                                        Text('${r.batchId} (${r.tileSize} cm)'
+                                            '${r.isDemo ? ' • DEMO' : ''}'),
                                     subtitle: Text(
                                       '${_date.format(r.startedAt)}'
                                       '${r.isResolved ? ' • Resolved' : ''}\n'
@@ -349,7 +413,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                     DataRow(
                                         onSelectChanged: (_) => _showDetail(r),
                                         cells: [
-                                          DataCell(Text(r.batchId)),
+                                          DataCell(Text(
+                                              '${r.batchId}${r.isDemo ? ' • DEMO' : ''}')),
                                           DataCell(Text(
                                               r.sourceType == 'spot_check'
                                                   ? 'Spot Check'
@@ -382,61 +447,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 }
 
-class _StatusMessage extends StatelessWidget {
-  const _StatusMessage({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.body,
-    this.action,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 56, color: Theme.of(context).hintColor),
-              const SizedBox(height: 12),
-              Text(title,
-                  textAlign: TextAlign.center,
-                  style: textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              Text(body,
-                  textAlign: TextAlign.center, style: textTheme.bodyMedium),
-              if (action != null) ...[
-                const SizedBox(height: 16),
-                action!,
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _InspectionDetail extends StatelessWidget {
   const _InspectionDetail({
     required this.inspection,
     required this.dateFormat,
+    required this.onDelete,
+    required this.onOpenBatch,
     this.onResolve,
   });
 
   final Inspection inspection;
   final DateFormat dateFormat;
+  final VoidCallback onDelete;
+  final VoidCallback onOpenBatch;
 
   /// Set for an open REVIEW; called with PASS or FAIL.
   final void Function(String verdict)? onResolve;
@@ -453,11 +476,31 @@ class _InspectionDetail extends StatelessWidget {
       children: [
         VerdictBanner(verdict: r.displayVerdict),
         const SizedBox(height: 12),
+        if (r.isDemo)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Chip(
+                key: const ValueKey('demo-badge'),
+                label: const Text('DEMO'),
+              ),
+            ),
+          ),
         Text(
           '${r.sourceType == 'spot_check' ? 'Photo spot-check' : 'Line station run'}'
           ' • ${r.tileSize} cm',
           style: textTheme.bodyMedium,
         ),
+        if (r.operator != null || r.station != null || r.shift != null)
+          Text(
+            [
+              if (r.operator != null) 'Operator ${r.operator}',
+              if (r.station != null) r.station!,
+              if (r.shift != null) 'Shift ${r.shift}',
+            ].join(' • '),
+            style: textTheme.bodySmall,
+          ),
         Text(
           'Started ${dateFormat.format(r.startedAt)}'
           '${ended == null ? '' : ' • Ended ${dateFormat.format(ended)}'}',
@@ -471,6 +514,29 @@ class _InspectionDetail extends StatelessWidget {
             ].join(' • '),
             style: textTheme.bodySmall,
           ),
+        if (r.sourceType == 'spot_check' && (r.imagePath ?? '').isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _EvidenceImage(inspectionId: r.id),
+        ],
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              key: const ValueKey('open-batch'),
+              onPressed: onOpenBatch,
+              icon: const Icon(Icons.layers_outlined),
+              label: const Text('Open batch'),
+            ),
+            TextButton.icon(
+              key: const ValueKey('delete-inspection'),
+              onPressed: onDelete,
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Delete'),
+            ),
+          ],
+        ),
         if (r.isResolved) ...[
           const SizedBox(height: 12),
           Container(
@@ -573,6 +639,135 @@ class _InspectionDetail extends StatelessWidget {
                 style: textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.bold)),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Annotated evidence JPEG for a saved spot-check.
+class _EvidenceImage extends StatefulWidget {
+  const _EvidenceImage({required this.inspectionId});
+
+  final int inspectionId;
+
+  @override
+  State<_EvidenceImage> createState() => _EvidenceImageState();
+}
+
+class _EvidenceImageState extends State<_EvidenceImage> {
+  Future<Uint8List?>? _image;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _image ??= AppScope.of(context).api.inspectionImage(widget.inspectionId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List?>(
+      future: _image,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const SizedBox(
+            height: 80,
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final bytes = snapshot.data;
+        if (snapshot.hasError || bytes == null || bytes.isEmpty) {
+          return const Text('Evidence image not available');
+        }
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.memory(
+            bytes,
+            key: const ValueKey('evidence-image'),
+            fit: BoxFit.contain,
+            height: 220,
+            errorBuilder: (_, __, ___) =>
+                const Text('Evidence image not available'),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DeleteDialog extends StatefulWidget {
+  const _DeleteDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_DeleteDialog> createState() => _DeleteDialogState();
+}
+
+class _DeleteDialogState extends State<_DeleteDialog> {
+  final _form = GlobalKey<FormState>();
+  final _reason = TextEditingController();
+  late final _name = TextEditingController(text: widget.initialName);
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    _name.dispose();
+    super.dispose();
+  }
+
+  String? _required(String? v) =>
+      (v == null || v.trim().isEmpty) ? 'Required' : null;
+
+  void _submit() {
+    if (!_form.currentState!.validate()) return;
+    Navigator.pop(
+        context, (reason: _reason.text.trim(), name: _name.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Delete this record?'),
+      content: SizedBox(
+        width: 420,
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'It moves to Deleted items and can be restored for 30 days.',
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const ValueKey('delete-reason'),
+                controller: _reason,
+                maxLength: 500,
+                decoration: const InputDecoration(labelText: 'Reason'),
+                validator: _required,
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                key: const ValueKey('delete-name'),
+                controller: _name,
+                maxLength: 100,
+                decoration: const InputDecoration(labelText: 'Your name'),
+                validator: _required,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('delete-submit'),
+          onPressed: _submit,
+          child: const Text('Delete'),
         ),
       ],
     );

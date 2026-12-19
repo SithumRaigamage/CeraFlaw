@@ -25,6 +25,7 @@ class AppColors {
   static const fail = Color(0xFFDC2626);
   static const incomplete = Color(0xFF64748B); // Slate
   static const running = Color(0xFF0072B2); // Blue
+  static const retake = Color(0xFF0E7490); // Cyan
 
   static Color forVerdict(String verdict) => VerdictStyle.of(verdict).color;
 }
@@ -102,12 +103,24 @@ class VerdictStyle {
     guidance: 'Counts are still coming in.',
   );
 
+  static const retake = VerdictStyle._(
+    key: 'RETAKE',
+    color: AppColors.retake,
+    onLight: Color(0xFF155E75),
+    onDark: Color(0xFF67E8F9),
+    icon: Icons.camera_alt_outlined,
+    headline: 'Retake photo',
+    guidance:
+        'This photo cannot be judged. Check the reason and take it again.',
+  );
+
   /// Unknown values fall back to FAIL so nothing unrecognised looks safe.
   static VerdictStyle of(String verdict) => switch (verdict.toUpperCase()) {
         'PASS' => pass,
         'REVIEW' => review,
         'INCOMPLETE' => incomplete,
         'RUNNING' => running,
+        'RETAKE' => retake,
         _ => fail,
       };
 

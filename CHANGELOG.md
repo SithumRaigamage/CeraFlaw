@@ -7,6 +7,39 @@ All notable changes to CeraFlaw are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Sprint 1 backend and app essentials (CF-2502 done; CF-2504 to CF-2509 backend done, app UI partly pending):
+  - Photo quality gate returns `RETAKE` (blur, exposure, no tile or two tiles) and saves
+    nothing; corrupt images get `400`; HEIC and EXIF rotation are supported; a supervisor
+    can override a RETAKE with a reason (V25).
+  - Verdict rules updated (RULE_VERSION `2026.12-2`): same-class split boxes merge at
+    IoU 0.3 or containment (V20), the highest crack confidence is kept (V19), zero-frame
+    runs are INCOMPLETE (V17), a run keeps its start thresholds (V16), and a REVIEW can be
+    reopened with a logged reason (V21).
+  - Normalised batch IDs, optional `CERAFLAW_BATCH_PATTERN`, `GET /api/batches/{id}`,
+    batch merge with a correction log, tile-size mismatch warning, date-range history
+    search (CF-2504).
+  - Operator is required on start and spot-check; station, shift and shift date are
+    stored on every record (`CERAFLAW_STATION_NAME`, `CERAFLAW_TIMEZONE`,
+    `CERAFLAW_SHIFTS`) (CF-2505).
+  - `GET /api/handoff`, note endpoints and running-run takeover (CF-2506).
+  - Annotated spot-check JPEGs served by `GET /api/inspections/{id}/image`; demo rows
+    excluded from KPIs, batches and exports unless `include_demo=true`; old rows can be
+    marked demo (CF-2507).
+  - Soft delete and 30-day restore, purge guarded by `CERAFLAW_ALLOW_PURGE` with an
+    automatic CSV export, batch ID corrections with a log (CF-2508).
+  - Optional `CERAFLAW_API_KEY` with `X-API-Key` on `/api/*` except `/api/health`
+    (CF-2509).
+  - App: operator name is required on Start, Photo Spot-Check and Live Line and saved
+    in Settings; `RETAKE` results show the reason and save nothing; a tile-size
+    mismatch asks for confirmation; INCOMPLETE saves show a clear message. API client,
+    `FakeBackend` and widget tests updated. API spec and README cover the new routes.
+  - App Sprint 1 screens: Batch view (disposition, verdict counts, groups and records),
+    Shift handoff from the Dashboard (verdicts, defects, running runs with take over,
+    open REVIEWs with age, incomplete runs, notes), spot-check evidence image and DEMO
+    badge in History detail, delete with reason plus Deleted items with restore (Clear
+    history removed from the app), and the Station API key field in Settings. History
+    has a Show demo data toggle: demo rows are hidden by default and load only when it
+    is on. Widget tests cover all five screens at phone and desktop sizes.
 - One verdict engine, `backend/ceraflaw/verdict.py` (ADR 0010, CF-2501): spot-checks
   and line runs share the PASS / REVIEW / FAIL rules, overlapping boxes are merged, and
   every record stores its AI verdict, rule version, thresholds, model name and SHA-256.

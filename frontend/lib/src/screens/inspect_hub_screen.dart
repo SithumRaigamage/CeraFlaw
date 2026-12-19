@@ -81,7 +81,9 @@ class _SpotCheckTab extends StatefulWidget {
 class _SpotCheckTabState extends State<_SpotCheckTab> {
   final _batch = TextEditingController(text: 'SPOT-01');
   final _tileSize = TextEditingController(text: '60x60');
+  final _operator = TextEditingController();
   final _picker = ImagePicker();
+  bool _operatorLoaded = false;
 
   bool _busy = false;
   String? _error;
@@ -89,9 +91,19 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
   Uint8List? _annotatedBytes;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_operatorLoaded) {
+      _operatorLoaded = true;
+      _operator.text = AppScope.of(context).settings.operatorName;
+    }
+  }
+
+  @override
   void dispose() {
     _batch.dispose();
     _tileSize.dispose();
+    _operator.dispose();
     super.dispose();
   }
 
@@ -113,22 +125,31 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
   }
 
   Future<void> _runInspection(Uint8List bytes) async {
+    final operator = _operator.text.trim();
+    if (operator.isEmpty) {
+      setState(() => _error = 'Enter operator name before inspecting');
+      return;
+    }
+    final scope = AppScope.of(context);
     setState(() {
       _busy = true;
       _error = null;
     });
+    await scope.settings.setOperatorName(operator);
     try {
-      final res = await AppScope.of(context).api.inspectImage(
-            imageBytes: bytes,
-            batchId:
-                _batch.text.trim().isEmpty ? 'SPOT-01' : _batch.text.trim(),
-            tileSize:
-                _tileSize.text.trim().isEmpty ? '60x60' : _tileSize.text.trim(),
-          );
+      final res = await scope.api.inspectImage(
+        imageBytes: bytes,
+        operator: operator,
+        batchId: _batch.text.trim().isEmpty ? 'SPOT-01' : _batch.text.trim(),
+        tileSize:
+            _tileSize.text.trim().isEmpty ? '60x60' : _tileSize.text.trim(),
+      );
       if (!mounted) return;
       setState(() {
         _result = res;
-        _annotatedBytes = base64Decode(res.annotatedImageBase64);
+        _annotatedBytes = res.isRetake || res.annotatedImageBase64.isEmpty
+            ? null
+            : base64Decode(res.annotatedImageBase64);
         _busy = false;
       });
     } on ApiException catch (e) {
@@ -163,6 +184,15 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
+                TextField(
+                  key: const ValueKey('spot-operator'),
+                  controller: _operator,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Operator name',
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
@@ -260,6 +290,28 @@ class _SpotCheckResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (result.isRetake) {
+      return Card(
+        key: const ValueKey('retake-card'),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              VerdictBanner(
+                verdict: 'RETAKE',
+                details: result.reason,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Nothing was saved. Take a new photo of one tile.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -458,31 +510,48 @@ class _LiveLineTabState extends State<_LiveLineTab> {
   final _form = GlobalKey<FormState>();
   final _batch = TextEditingController(text: 'LINE-A-01');
   final _tileSize = TextEditingController(text: '60x60');
+  final _operator = TextEditingController();
+  bool _operatorLoaded = false;
   bool _useDemoVideo = true;
   bool _busy = false;
   String? _error;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_operatorLoaded) {
+      _operatorLoaded = true;
+      _operator.text = AppScope.of(context).settings.operatorName;
+    }
+  }
+
+  @override
   void dispose() {
     _batch.dispose();
     _tileSize.dispose();
+    _operator.dispose();
     super.dispose();
   }
 
-  Future<void> _start() async {
+  Future<void> _start({bool confirmTileSize = false}) async {
     if (!_form.currentState!.validate()) return;
     setState(() {
       _busy = true;
       _error = null;
     });
-    final api = AppScope.of(context).api;
+    final scope = AppScope.of(context);
+    final api = scope.api;
     final batchId = _batch.text.trim();
     final tileSize = _tileSize.text.trim();
+    final operator = _operator.text.trim();
+    await scope.settings.setOperatorName(operator);
     try {
       await api.startDetection(
         batchId: batchId,
         tileSize: tileSize,
+        operator: operator,
         source: _useDemoVideo ? 'demo' : null,
+        confirmTileSize: confirmTileSize,
       );
       if (!mounted) return;
       setState(() => _busy = false);
@@ -490,12 +559,30 @@ class _LiveLineTabState extends State<_LiveLineTab> {
         builder: (_) => DetectionScreen(batchId: batchId, tileSize: tileSize),
       ));
     } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = e.message;
-        });
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (e.code == 'tile_size_mismatch' && !confirmTileSize) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Different tile size'),
+            content: Text(e.message),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Continue')),
+            ],
+          ),
+        );
+        if (confirmed == true && mounted) {
+          await _start(confirmTileSize: true);
+        }
+        return;
       }
+      setState(() => _error = e.message);
     }
   }
 
@@ -525,6 +612,18 @@ class _LiveLineTabState extends State<_LiveLineTab> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 16),
+                    TextFormField(
+                      key: const ValueKey('line-operator'),
+                      controller: _operator,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Operator name',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'Required' : null,
+                    ),
+                    const SizedBox(height: 14),
                     TextFormField(
                       controller: _batch,
                       decoration: const InputDecoration(

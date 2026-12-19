@@ -159,6 +159,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Live Line Station'));
     await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('line-operator')), 'Nimal');
     await tester.tap(find.text('Start Line Inspection'));
     await tester.pump();
     await tester.pump();
@@ -204,6 +206,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Live Line Station'));
     await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('line-operator')), 'Nimal');
     await tester.tap(find.text('Start Line Inspection'));
     await tester.pump();
     await tester.pump();
@@ -230,7 +234,7 @@ void main() {
     testWidgets('edit, save and reset', (tester) async {
       final backend = await pumpApp(tester);
       await open(tester);
-      expect(find.text('Rules 2026.12-1'), findsOneWidget);
+      expect(find.text('Rules 2026.12-2'), findsOneWidget);
       expect(find.text('Default'), findsOneWidget);
       expect(find.text('60%'), findsOneWidget);
 
