@@ -24,7 +24,10 @@ a change to behaviour should update the matching document in the same pull reque
 | Delivery | [Zero-to-one plan](delivery/zero-to-one-plan.md) | You want the sprint breakdown and Definition of Done |
 | Reference | [API](api/README.md) and [OpenAPI spec](api/openapi.yaml) | You are calling or changing the backend API |
 | | [Database](data/database.md) | You are reading or changing stored data (includes ERD) |
-| | [Model card](ml/model-card.md) & [Dataset card](ml/dataset-card.md) | You are working with the YOLO models or dataset tools |
+| | [Model card](ml/model-card.md) | You are working with the detection model |
+| | [Dataset card](ml/dataset-card.md) | You need the classes, weights and dataset tooling |
+| | [Dataset plan](ml/dataset-plan.md) | You are collecting, labelling or splitting training data, or judging a new model |
+| | [On-device export](ml/on-device-export.md) | You are exporting a model to Core ML or LiteRT for phones |
 | Quality | [Test strategy](testing/strategy.md) | You are writing or running tests |
 | Operations | [Configuration](operations/configuration.md) | You are setting up a machine |
 | | [Deployment](operations/deployment.md) | You are installing CeraFlaw for real use |

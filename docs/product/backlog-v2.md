@@ -2,7 +2,7 @@
 
 New user stories for the next stage of the product: a mobile-first app, a much better dataset and model, a redesigned UI and the features that turn CeraFlaw into a complete product. The reasoning and the phased plan are in [v2 recommendations](v2-recommendations.md).
 
-This backlog has **130 stories** in 15 epics (Must 61, Should 44, Could 25). Epic 25 is the MVP+ release scoped in [MVP+ scope](mvp-plus-scope.md); build it first. It continues the numbering of [user stories](user-stories.md), which holds the 1.x stories (epics 1 to 10). All stories here start as **To do**. When a story is built, move it into `user-stories.md` with its status, or update its status here.
+This backlog has **131 stories** in 15 epics (Must 61, Should 45, Could 25). Epic 25 is the MVP+ release scoped in [MVP+ scope](mvp-plus-scope.md); build it first. It continues the numbering of [user stories](user-stories.md), which holds the 1.x stories (epics 1 to 10). All stories here start as **To do**. When a story is built, move it into `user-stories.md` with its status, or update its status here.
 
 Personas are described in [personas](personas.md). Format and conventions follow the `write-user-story` skill.
 
@@ -15,7 +15,7 @@ Personas are described in [personas](personas.md). Format and conventions follow
 | [13. Accounts, roles and cloud sync](#epic-13-accounts-roles-and-cloud-sync) | Give every user an identity and keep data safe and in sync across devices and sites. | 9 |
 | [14. Dataset collection and labelling](#epic-14-dataset-collection-and-labelling) | Build a large, well-labelled, versioned dataset that keeps growing from real use. | 12 |
 | [15. Model training, evaluation and MLOps](#epic-15-model-training-evaluation-and-mlops) | Train, compare, approve and ship models safely and repeatably. | 10 |
-| [16. Detection quality and tile-level results](#epic-16-detection-quality-and-tile-level-results) | Turn raw detections into reliable per-tile verdicts and measurements. | 9 |
+| [16. Detection quality and tile-level results](#epic-16-detection-quality-and-tile-level-results) | Turn raw detections into reliable per-tile verdicts and measurements. | 10 |
 | [17. UI and UX redesign](#epic-17-ui-and-ux-redesign) | A modern, consistent, factory-friendly interface that is easy to learn. | 11 |
 | [18. Reporting and analytics](#epic-18-reporting-and-analytics) | Turn inspection data into decisions. | 9 |
 | [19. Alerts and notifications](#epic-19-alerts-and-notifications) | Tell the right people about problems in time to act. | 7 |
@@ -89,6 +89,7 @@ Personas are described in [personas](personas.md). Format and conventions follow
 | CF-1607 | Motion gating | Maintainer | Should |
 | CF-1608 | GPU and accelerator support | Maintainer | Could |
 | CF-1609 | Multiple cameras per tile | Plant manager | Could |
+| CF-1610 | Higher-resolution station feed for hairline cracks | ML engineer | Should |
 | CF-1701 | Design system | Inspector | Must |
 | CF-1702 | Home dashboard | Supervisor | Must |
 | CF-1703 | Glanceable live inspection screen | Inspector | Must |
@@ -429,7 +430,7 @@ Build a large, well-labelled, versioned dataset that keeps growing from real use
 
 **As a** ML engineer, **I want** an agreed list of defect classes with definitions and examples, **so that** everyone labels the same way.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Partial
 
 - Then a labelling guide shows each class with a definition, 3+ positive and negative examples, box rules and a severity scale.
 - QC staff sign off the taxonomy before relabelling starts.
@@ -479,7 +480,7 @@ Build a large, well-labelled, versioned dataset that keeps growing from real use
 
 **As a** ML engineer, **I want** a test set that is never used for training, **so that** model comparisons are fair.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Partial
 
 - Then the test set is stored separately, covers every tile family and class, and the training pipeline refuses to train on it.
 
@@ -503,7 +504,7 @@ Build a large, well-labelled, versioned dataset that keeps growing from real use
 
 **As a** ML engineer, **I want** augmentations and synthetic defects for rare classes, **so that** rare defects are detected reliably.
 
-*Priority:* Could · *Status:* To do
+*Priority:* Could · *Status:* Partial
 
 - Then the training config includes lighting, blur, glare and copy-paste augmentation, and rare classes reach at least 500 instances including synthetic ones, reported separately.
 
@@ -531,7 +532,7 @@ Train, compare, approve and ship models safely and repeatably.
 
 **As a** ML engineer, **I want** every model evaluated on the same test set with per-class metrics, **so that** I know if a model is actually better.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Partial
 
 - Then the evaluation report shows precision, recall, mAP50, mAP50-95 per class, confusion matrix and example failures.
 
@@ -675,6 +676,16 @@ Turn raw detections into reliable per-tile verdicts and measurements.
 *Priority:* Could · *Status:* To do
 
 - Given cameras are synchronised by tile ID, then defects from all views are merged into one tile verdict.
+
+### CF-1610 Higher-resolution station feed for hairline cracks
+
+**As a** ML engineer, **I want** the station to give the model more pixels per tile than the 1024x768 resize allows, **so that** hairline cracks are no longer thinner than a pixel.
+
+*Priority:* Should · *Status:* To do
+
+- Given a model trained at 1024 px beats the 640 px model on line/crack per-tile recall on the frozen test split (`evaluate_per_tile.py --imgsz 1024 --frame-size` with the new feed), then the station camera is at least 5 MP and the backend's inference frame size is configurable instead of fixed at 1024x768.
+- Counting-line coordinates keep working when the frame size changes.
+- If 1024 px does not beat 640 px, this story is closed with the comparison attached.
 
 ## Epic 17: UI and UX redesign
 

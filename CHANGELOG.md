@@ -7,6 +7,19 @@ All notable changes to CeraFlaw are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Dataset tooling in `backend/scripts/`: `dataset_tools.py validate` (label, image and
+  split-leakage checks), `balance` (class balance and coverage against targets) and a
+  rewritten `augment` with glare, blur, rotation, flip, brightness and copy-paste of
+  real defects. Its default augmentations changed from bright/dim/blur/hflip.
+- `scripts/evaluate_per_tile.py`: per-class AP50 and mAP50, per-tile recall with a 95%
+  interval, false reject rate, a confidence sweep and the list of missed tiles.
+  `benchmark_models.py --dataset` scores every model on one shared split.
+- ML docs: a dataset collection and labelling plan to reach mAP50 0.80 and per-tile
+  recall 0.95, an on-device export guide for Core ML and LiteRT, and ADR 0011 for the
+  per-tile release gate (accepted). Models are now trained and evaluated at 1024 px,
+  with 640 as the control; `evaluate_per_tile.py` and `benchmark_models.py` take
+  `--imgsz` and `--frame-size`. Backlog story CF-1610 covers a higher-resolution
+  station feed if 1024 px wins.
 - MVP+ release scope (`docs/product/mvp-plus-scope.md`): backlog audit, verdict,
   shift-handoff and batch-traceability edge cases, and epic 25 (CF-2501 to CF-2509).
 - ADR 0010: one verdict engine with RETAKE and INCOMPLETE states and configurable
