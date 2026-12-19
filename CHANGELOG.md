@@ -6,6 +6,14 @@ All notable changes to CeraFlaw are recorded here. The format follows
 
 ## [Unreleased]
 
+### Summary
+- Final QA pass: backend (ruff + 160 tests) and frontend (format + analyze + 184 tests) green;
+  real YOLO smoke check on `frontend/assets/marbletile.jpeg` runs and returns PASS.
+- Security hardening: OPTIONS preflight exempt from API key, model-name/path traversal
+  guards, image payload size cap, secure storage for the station API key, updated docs.
+- App/API polish: alerts filtering and paging, history CSV export filters, offline/LAN
+  recovery flows, settings and notes tests.
+
 ### Added
 - Sprint 1 backend and app essentials (CF-2502 done; CF-2504 to CF-2509 backend done, app UI partly pending):
   - Photo quality gate returns `RETAKE` (blur, exposure, no tile or two tiles) and saves
