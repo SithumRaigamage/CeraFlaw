@@ -1,0 +1,75 @@
+# CeraFlaw UI/UX Design System
+
+**Role:** UI/UX Designer  
+**Target Platforms:** iOS, Android, macOS, Windows, Linux, Web (Flutter Material 3)
+
+---
+
+## 1. Design Principles
+
+1. **Glanceable on the Factory Floor:** High-contrast verdict banners (`PASS` / `REVIEW` / `FAIL`) and large numeric KPIs readable from 1 meter away.
+2. **One-Handed on Mobile, Dense on Desktop:** Bottom navigation and vertical card stacks on phones (`< 720px`); `NavigationRail` and multi-column layouts on tablets/desktops (`>= 720px`).
+3. **Color-Blind Safe:** Colour never carries meaning on its own. Verdicts pair hue with an icon shape (check, triangle, cross) and a word; defect classes pair hue with a marker shape (triangle, circle, diamond) and a label.
+4. **Glove-Friendly Touch Targets:** Every interactive element is at least `48x48 dp` (`AppSizes.minTarget`); primary inspection actions are `56 dp` tall and at least `160 dp` wide (`AppSizes.gloveTarget`, `gloveButtonStyle()`).
+5. **Readable Contrast:** All text meets WCAG AA (4.5:1 body, 3:1 large) in light and dark themes. Verdict text uses a darker shade on light backgrounds and a lighter shade on dark ones. `test/accessibility_test.dart` enforces 4 and 5 on every main tab, on phone and desktop, in both themes.
+
+---
+
+## 2. Color Tokens (`AppColors` & `AppTheme`)
+
+| Token | Hex | Usage |
+|---|---|---|
+| `brandSeed` | `#0F4C5C` | Primary Material 3 seed (deep industrial slate-teal) |
+| Light Scaffold | `#F4F7F9` | Clean factory-floor light background |
+| Dark Scaffold | `#0E1419` | Low-glare dark mode for dim inspection booths |
+| `edgeChip` | `#D97706` | Edge chipping, **triangle** marker (Amber) |
+| `surfaceDefect` | `#0072B2` | Surface defect, **circle** marker (Blue, Okabe-Ito) |
+| `lineCrack` | `#9333EA` | Line / crack, **diamond** marker (Violet) |
+| `pass` | `#16A34A` | `PASS` fill and bar. Text: `#166534` light / `#4ADE80` dark. Icon `check_circle` |
+| `review` | `#D97706` | `REVIEW` fill. Text: `#92400E` light / `#FBBF24` dark. Icon `warning` (triangle) |
+| `fail` | `#DC2626` | `FAIL` fill and bar. Text: `#991B1B` light / `#F87171` dark. Icon `cancel` |
+
+Line / crack moved from crimson to violet (Dec 2026) so it no longer shares a hue with `FAIL`, and surface defect moved from teal to Okabe-Ito blue so it no longer blends with the brand teal. Amber, blue and violet stay distinguishable under deuteranopia and protanopia.
+
+Tokens live in `frontend/lib/src/theme/app_theme.dart`: `AppColors`, `VerdictStyle` (hue, text shades, icon, guidance) and `DefectStyle` (hue, marker icon, label, operator guidance).
+
+---
+
+## 3. Responsive Breakpoints
+
+| Breakpoint | Width | Navigation Chrome | Layout Pattern |
+|---|---|---|---|
+| **Phone** | `< 720 px` | Bottom `NavigationBar` (4 destinations) | 2-column KPI grid, vertical video+stats, card list history |
+| **Tablet / Desktop / Web** | `>= 720 px` | Left `NavigationRail` with logo | 4-column KPI grid, side-by-side video+stats, `DataTable` history |
+
+---
+
+## 4. Core Component Specifications
+
+- **Card:** `0` elevation, `16 px` border radius, `1 px` subtle border (`#E2E8F0` light / `#1E293B` dark).
+- **VerdictBadge:** Pill (`borderRadius: 999`), `14%` tinted background, `60%` tinted border, verdict icon + uppercase `12 px` bold label in the accessible text shade. Used in lists and tables.
+- **VerdictBanner:** Single-result banner. `8 px` solid verdict-colour stripe on the left, `44 px` verdict icon, `Verdict: FAIL` in `headlineSmall` extra-bold, then a plain-language instruction (for example "Reject tile. Defect over the limit. Pull the tile from the line."). Readable from about 1 m.
+- **DefectMarker:** Coloured shape icon for a defect class. Used in chips, Pareto rows, live counters and detail views.
+- **Adaptive detail (`showAdaptiveDetail`):** Bottom sheet with drag handle on phones (`< 720 px`), centred dialog (max `480 px`) on wide screens. Always ends with a full-width `Close` button.
+- **Empty / error state:** Centred `56 px` icon, title, one-line explanation and one action button (for example `Start an inspection`, `Retry`).
+- **BackendStatus Pill:** Health indicator in the top bar with a state icon (`check_circle` / `cloud_off` / `sync`). Full label on wide screens (`Backend connected`), short label on phones (`Online` / `Offline`) so the title keeps its room. Tap target `48 dp` high; tap re-checks.
+
+---
+
+## 5. Factory-Floor Audit (Dec 2026)
+
+Audit of Dashboard, Inspect Hub, Live Detection, History and More at 390x844 and 1400x1000, using Flutter's `androidTapTargetGuideline` and `textContrastGuideline`.
+
+| # | Finding | Screen | Fix |
+|---|---|---|---|
+| 1 | Backend status pill was a `20 dp` tall tap target | All tabs (top bar) | `48 dp` min height, state icon, short label on phones |
+| 2 | `FAIL` badge text 3.6:1 on its tint (needs 4.5:1); `PASS` and `REVIEW` text also under AA | History table, recent runs | Darker text shades in light theme, lighter in dark theme |
+| 3 | `REVIEW` and `FAIL` used the same icon; `PASS`/`FAIL` differed by colour only in badges | Spot-check result, badges | Distinct icon per verdict in banner and badge |
+| 4 | Line / crack shared crimson with `FAIL`; edge chip shared amber with `REVIEW`; markers were all circles | Charts, chips, live counts | Violet for crack, blue for surface, unique marker shape per class |
+| 5 | White count text on amber chip avatar (3.2:1) | Spot-check chips | Marker shape + `Label: n` text in normal colour |
+| 6 | Dense text fields (~40 dp) for batch / tile size | Spot-check | Standard height fields |
+| 7 | "AI Detection Model" header row overflowed on phone | More | Title wrapped in `Expanded` |
+| 8 | Phone app-bar title squeezed by long status text | Dashboard | Short status label on phones |
+| 9 | Primary actions were default `40 dp` buttons | Dashboard, Inspect, Live | `gloveButtonStyle()` (56 dp) |
+| 10 | No first-run guidance; empty history was bare text; offline history showed a raw error with no retry | Dashboard, History | Onboarding card, empty and error states with actions |
+| 11 | Detected regions showed only label and confidence | Spot-check | Tappable rows open a defect detail view |
