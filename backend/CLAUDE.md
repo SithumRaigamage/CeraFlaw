@@ -8,11 +8,12 @@ Python 3.11+, Flask 3 served by Waitress, Ultralytics YOLO, OpenCV, SQLite.
 |---|---|
 | `ceraflaw/__main__.py` | Entry point: builds `Config`, logging, serves `create_app` with Waitress (8 threads). |
 | `ceraflaw/config.py` | Frozen `Config` dataclass; each field reads `CERAFLAW_<NAME>`. Add new settings here only. |
-| `ceraflaw/app.py` | `create_app(config, worker=None, db=None)`. All routes. Run state in a `state` dict. Errors via `error(message, status)` -> `{"error": ...}`. |
-| `ceraflaw/worker.py` | `DetectionWorker`: daemon thread, lazy model load on first `start()`, catches exceptions into `.error`, publishes JPEG under a lock. |
+| `ceraflaw/app.py` | `create_app(config, worker=None, db=None)`. All routes. Run state in a `state` dict guarded by `run_lock`; inference under `predict_lock`; thresholds in a `ThresholdStore`. Errors via `error(message, status)` -> `{"error": ...}`, plus global JSON handlers. |
+| `ceraflaw/worker.py` | `DetectionWorker`: daemon thread, lazy model load on first `start()`, catches exceptions into `.error`, publishes count snapshots and a rate-limited JPEG under a lock, `on_progress` checkpoint callback. |
 | `ceraflaw/detector.py` | `DefectCounter.process_frame`: resize to 1024x768, map class names via `DEFECT_TYPES`, per-type `Tracker`, count near `line_x`. `yolo_predictor` wraps YOLO (lazy import). |
-| `ceraflaw/tracker.py` | Centroid tracker, 35 px match distance. |
-| `ceraflaw/db.py` | `Database`: one `inspections` table, one connection, `threading.Lock`. |
+| `ceraflaw/verdict.py` | The only place verdicts are computed (ADR 0010): `Thresholds`, `spot_check_verdict`, `line_run_verdict`, `merge_overlaps`, `severity`. Changing a rule means bumping `RULE_VERSION` and a row in `tests/test_verdict.py`. |
+| `ceraflaw/tracker.py` | Nearest-centroid tracker, 35 px match distance, keeps IDs through 3 missed frames. |
+| `ceraflaw/db.py` | `Database`: `inspections` and `settings` tables, one connection, `threading.Lock`, column-guarded migrations, marks `running` rows `incomplete` on open. |
 
 ## Conventions
 

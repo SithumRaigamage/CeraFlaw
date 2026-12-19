@@ -82,3 +82,30 @@ def test_stop_ends_a_live_stream():
     assert wait_until(lambda: worker.latest_jpeg is not None)
     worker.stop()
     assert not worker.running
+
+
+def test_progress_callback_receives_counts_and_preview_advances():
+    seen = []
+    worker = DetectionWorker(
+        lambda: DefectCounter(
+            predict=ScriptedPredictor([[(500, 290, 520, 310, 0.9, 0)]]), class_names=CLASSES
+        ),
+        capture_factory=EndlessCapture,
+        progress_interval=0.0,
+    )
+    worker.on_progress = seen.append
+    worker.start()
+    try:
+        assert wait_until(lambda: worker.frame_id >= 2)
+        assert wait_until(lambda: len(seen) >= 2)
+    finally:
+        worker.stop()
+    assert seen[-1]["edge_chipping_count"] == 1
+    assert worker.counts["edge_chipping_count"] == 1
+
+
+def test_counts_are_a_snapshot_copy():
+    worker = make_worker(0)
+    counts = worker.counts
+    counts["edge_chipping_count"] = 99
+    assert worker.counts["edge_chipping_count"] == 0

@@ -7,6 +7,20 @@ All notable changes to CeraFlaw are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- One verdict engine, `backend/ceraflaw/verdict.py` (ADR 0010, CF-2501): spot-checks
+  and line runs share the PASS / REVIEW / FAIL rules, overlapping boxes are merged, and
+  every record stores its AI verdict, rule version, thresholds, model name and SHA-256.
+- Run status (CF-2502): a started run is `running` with no verdict; a run cut short by a
+  camera or model error, or by a backend restart, is `incomplete` with its counts so far
+  (saved every 5 seconds). Existing unfinished rows are migrated to `incomplete`.
+- REVIEW resolution (CF-2503, backend): `POST /api/inspections/{id}/resolve` confirms a
+  REVIEW as PASS or FAIL with a reason and name; `GET /api/inspections/{id}`.
+- Verdict thresholds at runtime: `GET`, `PUT` and `DELETE /api/settings/thresholds`,
+  saved in a new `settings` table, plus `CERAFLAW_REVIEW_CONF`, `CERAFLAW_FAIL_CONF`,
+  `CERAFLAW_CRACK_ALWAYS_FAILS`, `CERAFLAW_RUN_FAIL_DEFECTS` and `CERAFLAW_MAX_UPLOAD_MB`.
+- Live run alert: `/api/detection/status` returns `live_verdict` and `alert: true` once
+  the open run would FAIL.
+- History filters and paging: `/api/history?verdict=&status=&batch_id=&limit=&offset=`.
 - Dataset tooling in `backend/scripts/`: `dataset_tools.py validate` (label, image and
   split-leakage checks), `balance` (class balance and coverage against targets) and a
   rewritten `augment` with glare, blur, rotation, flip, brightness and copy-paste of
@@ -36,6 +50,23 @@ All notable changes to CeraFlaw are recorded here. The format follows
   code review, Playwright and FiftyOne.
 
 ### Changed
+- Verdict rules follow ADR 0010: a crack below 0.60 is REVIEW (was FAIL); a line run with
+  1 to 4 defects is REVIEW (was FAIL on any defect); non-crack detections below 0.40 no
+  longer change a spot-check verdict; severity uses the same 0.40 / 0.60 cut (was 0.65).
+- `/api/analytics/summary`: `fail_count` counts FAIL only, with new `review_count`,
+  `incomplete_count` and `running_count`; `pass_rate` is PASS / (PASS + FAIL).
+- CSV export includes every row (was capped at 500) plus status, AI verdict, rule version
+  and model.
+- Backend hardening: start, stop, model switch and threshold changes are serialised so
+  parallel requests cannot open two runs; spot-check inference is serialised and the
+  model loads once; uploads over 20 MB get a JSON 413; every error, including 404, 405
+  and unhandled exceptions, is JSON; the tracker keeps a defect's ID through up to 3
+  missed frames and matches the nearest box, so one dropped detection no longer counts a
+  defect twice; the live preview is JPEG-encoded at most 15 times a second and the MJPEG
+  stream sends each frame once; live cameras keep a 1-frame buffer to avoid lag; the
+  analytics summary is computed in SQL and file databases use WAL mode.
+- `docs/api/openapi.yaml` now covers spot-check, models, analytics, export, settings and
+  inspection routes.
 - Business rules table updated to the ADR 0010 verdict rules; user stories now list
   Photo Spot-Check and the dashboard, and mark history filter and CSV export as Partial.
 - Verdicts now show a distinct icon (check, warning, cross) and a plain-language

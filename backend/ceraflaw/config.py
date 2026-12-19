@@ -18,6 +18,10 @@ def _camera_source(raw: str) -> int | str:
     return int(raw) if raw.isdigit() else raw
 
 
+def _flag(name: str, default: str = "0") -> bool:
+    return _env(name, default).strip().lower() in {"1", "true", "yes", "on"}
+
+
 @dataclass(frozen=True)
 class Config:
     host: str = field(default_factory=lambda: _env("HOST", "127.0.0.1"))
@@ -34,7 +38,16 @@ class Config:
     db_path: Path = field(
         default_factory=lambda: Path(_env("DB_PATH", str(BACKEND_DIR / "data" / "ceraflaw.db")))
     )
+    # verdict thresholds (ADR 0010): detection floor, REVIEW from review_conf,
+    # FAIL from fail_conf; can be changed at runtime via /api/settings/thresholds
     confidence: float = field(default_factory=lambda: float(_env("CONFIDENCE", "0.25")))
+    review_conf: float = field(default_factory=lambda: float(_env("REVIEW_CONF", "0.40")))
+    fail_conf: float = field(default_factory=lambda: float(_env("FAIL_CONF", "0.60")))
+    crack_always_fails: bool = field(default_factory=lambda: _flag("CRACK_ALWAYS_FAILS"))
+    # interim line-run rule: a run FAILs once this many defects are counted
+    run_fail_defects: int = field(default_factory=lambda: int(_env("RUN_FAIL_DEFECTS", "5")))
+    # largest accepted spot-check upload, in megabytes
+    max_upload_mb: int = field(default_factory=lambda: int(_env("MAX_UPLOAD_MB", "20")))
     frame_width: int = 1024
     frame_height: int = 768
     # x position of the vertical counting line, and how close (px) a defect

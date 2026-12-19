@@ -4,14 +4,19 @@ info:
   version: 1.0.0
   description: |
     REST API of the CeraFlaw backend (`python -m ceraflaw`). It controls defect
-    detection and serves inspection history. There is no authentication; bind it to
-    localhost or a trusted network only.
+    detection, runs photo spot-checks and serves inspection history. Every verdict
+    comes from one rules engine (ADR 0010) and is stored with its thresholds, rule
+    version and model. There is no authentication; bind it to localhost or a trusted
+    network only. Every error body is `{"error": "..."}`, including 404, 405 and 413.
 servers:
   - url: http://127.0.0.1:5000
     description: Default local backend
 tags:
   - name: system
   - name: detection
+  - name: spot-check
+  - name: models
+  - name: settings
   - name: history
   - name: legacy
     description: Routes used by app versions before 1.0. Deprecated; will be removed in 2.0.
@@ -32,6 +37,7 @@ paths:
                 properties:
                   status: { type: string, const: ok }
                   version: { type: string, example: 1.0.0 }
+                  active_model: { type: string, example: model_n.pt }
   /api/detection/start:
     post:
       tags: [detection]
@@ -48,6 +54,10 @@ paths:
               properties:
                 batch_id: { type: string, minLength: 1, example: B-2026-118 }
                 tile_size: { type: string, minLength: 1, example: 60x60 }
+                source:
+                  type: string
+                  enum: [demo]
+                  description: "`demo` plays the bundled sample video instead of the camera."
       responses:
         "201":
           description: Detection started.
@@ -61,14 +71,23 @@ paths:
     post:
       tags: [detection]
       summary: Finish the inspection and save it
-      description: Stops the worker if it is still running and saves end time and counts. Also saves the run when the video source has already ended on its own.
+      description: |
+        Stops the worker if it is still running and saves end time, counts and the
+        line-run verdict. Also saves the run when the video source has already ended on
+        its own. A run cut short by a worker error (camera lost, model crash) is saved
+        with `status: incomplete` and no verdict.
       operationId: stopDetection
       responses:
         "200":
-          description: Final status with the saved counts. `running` is false.
+          description: Final status with the saved counts and verdict. `running` is false.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Status" }
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Status" }
+                  - type: object
+                    properties:
+                      verdict: { type: string, enum: [PASS, REVIEW, FAIL, INCOMPLETE] }
         "409": { $ref: "#/components/responses/Error" }
   /api/detection/status:
     get:
@@ -97,7 +116,7 @@ paths:
     get:
       tags: [detection]
       summary: Live MJPEG stream
-      description: Multipart stream of JPEG frames, about 20 per second at most. The response ends when detection stops. Open it in a browser or an `<img>` tag.
+      description: Multipart stream of JPEG frames, each new frame sent once, at most about 15 per second (preview frames are rate-limited in the worker). The response ends when detection stops. Each open stream holds one server thread. Open it in a browser or an `<img>` tag.
       operationId: getStream
       responses:
         "200":
@@ -105,12 +124,225 @@ paths:
           content:
             multipart/x-mixed-replace; boundary=frame:
               schema: { type: string, format: binary }
+  /api/inspect/image:
+    post:
+      tags: [spot-check]
+      summary: Inspect one tile photo
+      description: |
+        Runs the model on one photo and returns the verdict, detections and an annotated
+        JPEG. Overlapping boxes (IoU > 0.5) are merged and detections below the
+        detection threshold are dropped before the verdict. Uploads larger than
+        `CERAFLAW_MAX_UPLOAD_MB` (default 20) get 413.
+      operationId: inspectImage
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: { type: string, format: binary }
+                batch_id: { type: string, default: SPOT-CHECK }
+                tile_size: { type: string, default: 60x60 }
+                save: { type: string, default: "true", description: "`false` does not save to history." }
+          application/json:
+            schema:
+              type: object
+              required: [image_base64]
+              properties:
+                image_base64: { type: string, description: Base64 JPEG or PNG, optionally a data URL. }
+                batch_id: { type: string, default: SPOT-CHECK }
+                tile_size: { type: string, default: 60x60 }
+                save: { type: boolean, default: true }
+      responses:
+        "200":
+          description: Spot-check result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SpotCheckResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/models:
+    get:
+      tags: [models]
+      summary: List available weights
+      operationId: listModels
+      responses:
+        "200":
+          description: Models in the weights folder.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  active_model: { type: string }
+                  models:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        size_mb: { type: number }
+                        active: { type: boolean }
+                        description: { type: string }
+  /api/models/select:
+    post:
+      tags: [models]
+      summary: Switch the active model
+      operationId: selectModel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model]
+              properties:
+                model: { type: string, example: model_s.pt }
+      responses:
+        "200":
+          description: Model switched.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  active_model: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/settings/thresholds:
+    get:
+      tags: [settings]
+      summary: Current verdict thresholds
+      operationId: getThresholds
+      responses:
+        "200":
+          description: Thresholds in use.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Thresholds" }
+    put:
+      tags: [settings]
+      summary: Change verdict thresholds
+      description: |
+        Partial update; send only the fields to change. Values are validated together
+        (`0 < detection <= review <= fail <= 1`, `run_fail_defects >= 1`), saved in the
+        database and kept across restarts. Applies to the next spot-check or run.
+        Rejected with 409 while a line run is in progress.
+      operationId: updateThresholds
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                detection: { type: number, exclusiveMinimum: 0, maximum: 1 }
+                review: { type: number, exclusiveMinimum: 0, maximum: 1 }
+                fail: { type: number, exclusiveMinimum: 0, maximum: 1 }
+                crack_always_fails: { type: boolean }
+                run_fail_defects: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Thresholds now in use.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Thresholds" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [settings]
+      summary: Reset thresholds to the CERAFLAW_* environment values
+      operationId: resetThresholds
+      responses:
+        "200":
+          description: Thresholds now in use.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Thresholds" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/analytics/summary:
+    get:
+      tags: [history]
+      summary: KPI summary
+      description: Counts by final verdict. `pass_rate` is PASS / (PASS + FAIL) x 100; open REVIEWs, incomplete and running runs are counted separately.
+      operationId: getSummary
+      responses:
+        "200":
+          description: Summary.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Summary" }
+  /api/inspections/{id}:
+    get:
+      tags: [history]
+      summary: One inspection
+      operationId: getInspection
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: The inspection.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Inspection" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/inspections/{id}/resolve:
+    post:
+      tags: [history]
+      summary: Resolve an open REVIEW as PASS or FAIL
+      description: Sets `final_verdict` (and `verdict`), `resolved_by`, `resolved_at` and `resolution_reason`. `ai_verdict` never changes. Only an open REVIEW can be resolved, once.
+      operationId: resolveInspection
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verdict, reason, resolved_by]
+              properties:
+                verdict: { type: string, enum: [PASS, FAIL], description: Case-insensitive. }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+                resolved_by: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "200":
+          description: The updated inspection.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Inspection" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/history/export:
+    get:
+      tags: [history]
+      summary: Export all inspections as CSV
+      description: Every row, never truncated, with status, AI verdict, rule version and model.
+      operationId: exportHistory
+      responses:
+        "200":
+          description: CSV attachment `ceraflaw-history.csv`.
+          content:
+            text/csv:
+              schema: { type: string }
   /api/history:
     get:
       tags: [history]
       summary: List saved inspections
-      description: Newest first, at most 500 rows.
+      description: Newest first. Filter by final verdict, status or exact batch ID, and page with `limit` and `offset`.
       operationId: listHistory
+      parameters:
+        - { name: verdict, in: query, schema: { type: string, enum: [PASS, REVIEW, FAIL, INCOMPLETE] } }
+        - { name: status, in: query, schema: { type: string, enum: [running, completed, incomplete] } }
+        - { name: batch_id, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 500 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
       responses:
         "200":
           description: Inspections.
@@ -119,6 +351,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Inspection" }
+        "400": { $ref: "#/components/responses/Error" }
     delete:
       tags: [history]
       summary: Delete all saved inspections
@@ -188,15 +421,74 @@ components:
       required: [running, batch_id, tile_size, counts, error]
       properties:
         running: { type: boolean, description: True while the worker thread is alive. }
+        inspection_id: { type: [integer, "null"], description: Record of the open run. }
         batch_id: { type: [string, "null"] }
         tile_size: { type: [string, "null"] }
         counts: { $ref: "#/components/schemas/Counts" }
         error:
           type: [string, "null"]
           description: Last worker error, for example a camera that could not be opened.
+        active_model: { type: string }
+        live_verdict:
+          type: [string, "null"]
+          enum: [PASS, REVIEW, FAIL, null]
+          description: Line-run verdict for the counts so far; null when no run is open.
+        alert:
+          type: boolean
+          description: True once the open run would FAIL (counted defects reach `run_fail_defects`, or a confirmed crack).
+        run_fail_defects: { type: integer, description: Counted defects at which a run FAILs. }
+    Thresholds:
+      type: object
+      properties:
+        detection: { type: number, example: 0.25, description: Detections below this are ignored. }
+        review: { type: number, example: 0.4, description: REVIEW from this confidence. }
+        fail: { type: number, example: 0.6, description: FAIL from this confidence. }
+        crack_always_fails: { type: boolean, description: Any crack is FAIL. }
+        run_fail_defects: { type: integer, example: 5 }
+        rule_version: { type: string, example: 2026.12-1 }
+        customised: { type: boolean, description: True when values were changed through the API. }
+    Detection:
+      type: object
+      properties:
+        type: { type: string, enum: [edge_chipping, surface_defect, line_crack] }
+        label: { type: string }
+        confidence: { type: number }
+        severity: { type: string, enum: [low, medium, high], description: "high >= fail, medium >= review, else low." }
+        bbox: { type: array, items: { type: number }, minItems: 4, maxItems: 4, description: "x1, y1, x2, y2 on the 1024x768 frame." }
+    SpotCheckResult:
+      type: object
+      properties:
+        verdict: { type: string, enum: [PASS, REVIEW, FAIL] }
+        ai_verdict: { type: string, enum: [PASS, REVIEW, FAIL] }
+        counts: { $ref: "#/components/schemas/Counts" }
+        total_defects: { type: integer }
+        detections: { type: array, items: { $ref: "#/components/schemas/Detection" } }
+        rule_version: { type: string }
+        thresholds: { $ref: "#/components/schemas/Thresholds" }
+        model: { type: string }
+        model_sha256: { type: [string, "null"] }
+        batch_id: { type: string }
+        tile_size: { type: string }
+        inspection_id: { type: [integer, "null"], description: Null when `save` was false. }
+        inference_ms: { type: number }
+        annotated_image_base64: { type: string }
+    Summary:
+      type: object
+      properties:
+        total_inspections: { type: integer }
+        total_defects: { type: integer }
+        pass_count: { type: integer }
+        review_count: { type: integer, description: Open REVIEWs (final verdict still REVIEW). }
+        fail_count: { type: integer, description: FAIL only; REVIEW is not counted here. }
+        incomplete_count: { type: integer }
+        running_count: { type: integer }
+        pass_rate: { type: number, description: "PASS / (PASS + FAIL) x 100; 100 when there are none." }
+        counts: { $ref: "#/components/schemas/Counts" }
+        top_defect: { type: [string, "null"] }
+        recent: { type: array, items: { $ref: "#/components/schemas/Inspection" }, maxItems: 5 }
     Inspection:
       type: object
-      required: [id, batch_id, tile_size, started_at, ended_at, edge_chipping_count, surface_defect_count, line_crack_count]
+      required: [id, batch_id, tile_size, started_at, ended_at, edge_chipping_count, surface_defect_count, line_crack_count, source_type, verdict, status]
       properties:
         id: { type: integer }
         batch_id: { type: string }
@@ -206,6 +498,23 @@ components:
         edge_chipping_count: { type: integer }
         surface_defect_count: { type: integer }
         line_crack_count: { type: integer }
+        source_type: { type: string, enum: [line, spot_check] }
+        verdict:
+          type: string
+          enum: [PASS, REVIEW, FAIL, INCOMPLETE]
+          description: Final verdict for completed records; INCOMPLETE while running or when the run never finished.
+        status: { type: string, enum: [running, completed, incomplete] }
+        ai_verdict: { type: [string, "null"], enum: [PASS, REVIEW, FAIL, null], description: Verdict from the rules engine; never changed by a human. }
+        final_verdict: { type: [string, "null"], enum: [PASS, REVIEW, FAIL, null] }
+        rule_version: { type: [string, "null"], description: Null for records made before the verdict engine. }
+        detection_conf: { type: [number, "null"] }
+        review_conf: { type: [number, "null"] }
+        fail_conf: { type: [number, "null"] }
+        model_name: { type: [string, "null"] }
+        model_sha256: { type: [string, "null"] }
+        resolved_by: { type: [string, "null"] }
+        resolved_at: { type: [string, "null"], format: date-time }
+        resolution_reason: { type: [string, "null"] }
     Error:
       type: object
       required: [error]
