@@ -1,6 +1,6 @@
-# Desktop app (Flutter)
+# Flutter app
 
-Flutter stable (3.47+), Dart SDK >=3.5. Targets macOS, Windows, Linux.
+Flutter stable (3.47+), Dart SDK >=3.5. Targets macOS, Windows, Linux today; iOS, Android and Web are being added. Check every UI change with `/check-adaptive-ui` (390x844 and 1400x1000).
 
 ## Structure
 
