@@ -41,6 +41,10 @@ All notable changes to CeraFlaw are recorded here. The format follows
 - Factory-floor UI pass: first-run onboarding on the Dashboard, a Verdict Mix bar,
   a sorted and tappable defect Pareto, a defect detail view for each detected region,
   an inspection detail view from History, and History empty/offline states with actions.
+- App support for the verdict engine (CF-2502, CF-2503): a REVIEW queue in History
+  ("Needs review" filter, Confirm PASS / Confirm FAIL with reason and name, AI verdict
+  kept and shown), an Incomplete filter, a live verdict and FAIL alert on the line
+  screen, the saved verdict after Finish, and a Verdict Thresholds screen under More.
 - Accessibility tests that check 48 dp touch targets and WCAG AA contrast on every main
   tab, on phone and desktop, in light and dark themes.
 - Claude Code project skills: `benchmark-model`, `audit-dataset`, `change-db-schema`,
@@ -50,6 +54,9 @@ All notable changes to CeraFlaw are recorded here. The format follows
   code review, Playwright and FiftyOne.
 
 ### Changed
+- The dashboard shows PASS, open REVIEW, FAIL and INCOMPLETE separately, with an
+  Open Reviews KPI in place of Top Defect, and counts line runs in progress. History's
+  Fail filter now shows only FAIL. INCOMPLETE and RUNNING have their own badge style.
 - Verdict rules follow ADR 0010: a crack below 0.60 is REVIEW (was FAIL); a line run with
   1 to 4 defects is REVIEW (was FAIL on any defect); non-crack detections below 0.40 no
   longer change a spot-check verdict; severity uses the same 0.40 / 0.60 cut (was 0.65).

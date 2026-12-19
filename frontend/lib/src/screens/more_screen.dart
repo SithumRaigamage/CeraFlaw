@@ -6,6 +6,7 @@ import '../models/analytics_summary.dart';
 import 'manual_screen.dart';
 import 'notes_screen.dart';
 import 'settings_screen.dart';
+import 'thresholds_screen.dart';
 
 class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
@@ -142,6 +143,15 @@ class _MoreScreenState extends State<MoreScreen> {
                       const Text('Record defects, batch notes & handoffs'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _open(context, const NotesScreen()),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.rule_outlined),
+                  title: const Text('Verdict Thresholds'),
+                  subtitle:
+                      const Text('PASS / REVIEW / FAIL confidence limits'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _open(context, const ThresholdsScreen()),
                 ),
                 const Divider(height: 1),
                 ListTile(

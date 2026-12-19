@@ -27,6 +27,11 @@ class DetectionStatus {
     this.batchId,
     this.tileSize,
     this.error,
+    this.liveVerdict,
+    this.alert = false,
+    this.inspectionId,
+    this.runFailDefects,
+    this.verdict,
   });
 
   final bool running;
@@ -34,6 +39,19 @@ class DetectionStatus {
   final String? batchId;
   final String? tileSize;
   final String? error;
+
+  /// Line-run verdict for the counts so far; null when no run is open.
+  final String? liveVerdict;
+
+  /// True once the open run would FAIL.
+  final bool alert;
+  final int? inspectionId;
+
+  /// Counted defects at which a run FAILs.
+  final int? runFailDefects;
+
+  /// Final verdict, set on the response to `POST /api/detection/stop`.
+  final String? verdict;
 
   factory DetectionStatus.fromJson(Map<String, dynamic> json) =>
       DetectionStatus(
@@ -44,5 +62,10 @@ class DetectionStatus {
         batchId: json['batch_id'] as String?,
         tileSize: json['tile_size'] as String?,
         error: json['error'] as String?,
+        liveVerdict: json['live_verdict'] as String?,
+        alert: json['alert'] as bool? ?? false,
+        inspectionId: (json['inspection_id'] as num?)?.toInt(),
+        runFailDefects: (json['run_fail_defects'] as num?)?.toInt(),
+        verdict: json['verdict'] as String?,
       );
 }

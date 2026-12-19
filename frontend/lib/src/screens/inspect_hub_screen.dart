@@ -270,7 +270,8 @@ class _SpotCheckResultCard extends StatelessWidget {
               verdict: result.verdict,
               details: '${result.totalDefects} defect(s) • '
                   '${result.inferenceMs.toStringAsFixed(0)} ms • '
-                  '${result.model}',
+                  '${result.model}'
+                  '${result.ruleVersion == null ? '' : ' • rules ${result.ruleVersion}'}',
             ),
             if (annotatedBytes != null) ...[
               const SizedBox(height: 14),

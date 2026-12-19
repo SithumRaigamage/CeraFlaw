@@ -8,6 +8,7 @@ class SettingsController extends ChangeNotifier {
   static const defaultBackendUrl = 'http://127.0.0.1:5000';
   static const _darkModeKey = 'dark_mode';
   static const _backendUrlKey = 'backend_url';
+  static const _operatorNameKey = 'operator_name';
 
   final SharedPreferences _prefs;
 
@@ -22,6 +23,13 @@ class SettingsController extends ChangeNotifier {
 
   String get backendUrl =>
       _prefs.getString(_backendUrlKey) ?? defaultBackendUrl;
+
+  /// Name last used to resolve a REVIEW, offered again next time.
+  String get operatorName => _prefs.getString(_operatorNameKey) ?? '';
+
+  Future<void> setOperatorName(String value) async {
+    await _prefs.setString(_operatorNameKey, value.trim());
+  }
 
   Future<void> setDarkMode(bool value) async {
     await _prefs.setBool(_darkModeKey, value);

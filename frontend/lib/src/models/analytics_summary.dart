@@ -11,12 +11,26 @@ class AnalyticsSummary {
     required this.counts,
     required this.recent,
     this.topDefect,
+    this.reviewCount = 0,
+    this.incompleteCount = 0,
+    this.runningCount = 0,
   });
 
   final int totalInspections;
   final int totalDefects;
   final int passCount;
+
+  /// FAIL only. REVIEW is counted in [reviewCount].
   final int failCount;
+
+  /// Open REVIEWs: the engine was unsure and nobody has resolved them yet.
+  final int reviewCount;
+
+  /// Runs cut short by a camera or model error, or a backend restart.
+  final int incompleteCount;
+  final int runningCount;
+
+  /// PASS / (PASS + FAIL) x 100.
   final double passRate;
   final DefectCounts counts;
   final String? topDefect;
@@ -28,6 +42,9 @@ class AnalyticsSummary {
         totalDefects: (json['total_defects'] as num?)?.toInt() ?? 0,
         passCount: (json['pass_count'] as num?)?.toInt() ?? 0,
         failCount: (json['fail_count'] as num?)?.toInt() ?? 0,
+        reviewCount: (json['review_count'] as num?)?.toInt() ?? 0,
+        incompleteCount: (json['incomplete_count'] as num?)?.toInt() ?? 0,
+        runningCount: (json['running_count'] as num?)?.toInt() ?? 0,
         passRate: (json['pass_rate'] as num?)?.toDouble() ?? 100.0,
         counts: DefectCounts.fromJson(
           (json['counts'] as Map?)?.cast<String, dynamic>() ?? const {},

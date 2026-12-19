@@ -235,7 +235,7 @@ and keep the summary table in sync.
 
 ### CF-504 Filter and search history
 
-*Priority:* Should · *Status:* Partial (filter by source and verdict in the app; no batch/date search yet, see CF-2504)
+*Priority:* Should · *Status:* Partial (batch ID search and filters for open REVIEW, FAIL, INCOMPLETE, line and spot-check in the app; no date or tile-size filter yet, see CF-2504)
 
 - When I type a batch ID or choose a date range or tile size, then only matching inspections are shown.
 
@@ -263,7 +263,7 @@ and keep the summary table in sync.
 
 **As a** Supervisor, **I want** pass rate, total defects, top defect and a Pareto of defect types, **so that** I see quality at a glance.
 
-*Priority:* Should · *Status:* Partial (`dashboard_screen.dart`; the API now reports PASS, open REVIEW, FAIL and INCOMPLETE separately (CF-2503 backend); the dashboard still has to show them, and demo runs are included until CF-2507)
+*Priority:* Should · *Status:* Partial (`dashboard_screen.dart`; PASS, open REVIEW, FAIL and INCOMPLETE are shown separately with an Open Reviews KPI (CF-2503); demo runs are included until CF-2507)
 
 - Given saved inspections, then the dashboard shows inspections, pass rate, total defects, top defect type and counts per type.
 

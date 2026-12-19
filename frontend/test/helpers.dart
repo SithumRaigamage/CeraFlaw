@@ -24,6 +24,37 @@ class FakeBackend {
   };
   final List<Map<String, dynamic>> history = [];
   final List<String> calls = [];
+  int? openRunId;
+  Map<String, dynamic> thresholds = Map.of(defaultThresholds);
+  bool thresholdsCustomised = false;
+
+  static const defaultThresholds = <String, dynamic>{
+    'detection': 0.25,
+    'review': 0.4,
+    'fail': 0.6,
+    'crack_always_fails': false,
+    'run_fail_defects': 5,
+    'rule_version': '2026.12-1',
+  };
+
+  int get _total => counts.values.fold<int>(0, (a, b) => a + b);
+
+  /// Interim line-run rule from ADR 0010.
+  String get _lineVerdict {
+    if (_total == 0) return 'PASS';
+    if (_total >= (thresholds['run_fail_defects'] as int)) return 'FAIL';
+    return 'REVIEW';
+  }
+
+  Map<String, dynamic> get _thresholdsPayload =>
+      {...thresholds, 'customised': thresholdsCustomised};
+
+  Map<String, dynamic>? _row(int id) {
+    for (final r in history) {
+      if (r['id'] == id) return r;
+    }
+    return null;
+  }
 
   Map<String, dynamic> get _status => {
         'running': running,
@@ -32,6 +63,10 @@ class FakeBackend {
         'counts': counts,
         'error': null,
         'active_model': activeModel,
+        'inspection_id': running ? openRunId : null,
+        'live_verdict': running ? _lineVerdict : null,
+        'alert': running && _lineVerdict == 'FAIL',
+        'run_fail_defects': thresholds['run_fail_defects'],
       };
 
   Map<String, dynamic> get _summary {
@@ -42,15 +77,26 @@ class FakeBackend {
     final crack = history.fold<int>(
         0, (s, r) => s + ((r['line_crack_count'] as num?)?.toInt() ?? 0));
     final totalDefects = edge + surface + crack;
-    final passCount =
-        history.where((r) => (r['verdict'] ?? 'PASS') == 'PASS').length;
+    int countOf(String verdict) => history
+        .where((r) =>
+            (r['status'] ?? 'completed') == 'completed' &&
+            (r['verdict'] ?? 'PASS') == verdict)
+        .length;
+    final passCount = countOf('PASS');
+    final failCount = countOf('FAIL');
     final total = history.length;
     return {
       'total_inspections': total,
       'total_defects': totalDefects,
       'pass_count': passCount,
-      'fail_count': total - passCount,
-      'pass_rate': total == 0 ? 100.0 : (passCount / total) * 100.0,
+      'fail_count': failCount,
+      'review_count': countOf('REVIEW'),
+      'incomplete_count':
+          history.where((r) => r['status'] == 'incomplete').length,
+      'running_count': history.where((r) => r['status'] == 'running').length,
+      'pass_rate': passCount + failCount == 0
+          ? 100.0
+          : passCount / (passCount + failCount) * 100.0,
       'counts': {
         'edge_chipping_count': edge,
         'surface_defect_count': surface,
@@ -70,6 +116,39 @@ class FakeBackend {
     http.Response json(Object body, [int status = 200]) =>
         http.Response(jsonEncode(body), status,
             headers: {'content-type': 'application/json'});
+    final inspectionPath =
+        RegExp(r'^/api/inspections/(\d+)(/resolve)?$').firstMatch(
+      request.url.path,
+    );
+    if (inspectionPath != null) {
+      final row = _row(int.parse(inspectionPath.group(1)!));
+      if (row == null) return json({'error': 'Inspection not found'}, 404);
+      if (inspectionPath.group(2) == null && request.method == 'GET') {
+        return json(row);
+      }
+      if (inspectionPath.group(2) != null && request.method == 'POST') {
+        final body = jsonDecode(request.body) as Map;
+        final verdict = (body['verdict'] as String? ?? '').toUpperCase();
+        if (verdict != 'PASS' && verdict != 'FAIL') {
+          return json({'error': 'verdict must be PASS or FAIL'}, 400);
+        }
+        for (final field in ['reason', 'resolved_by']) {
+          if ((body[field] as String? ?? '').trim().isEmpty) {
+            return json({'error': '$field is required'}, 400);
+          }
+        }
+        if (row['verdict'] != 'REVIEW' || row['status'] != 'completed') {
+          return json({'error': 'Only an open REVIEW can be resolved'}, 409);
+        }
+        row
+          ..['verdict'] = verdict
+          ..['final_verdict'] = verdict
+          ..['resolved_by'] = body['resolved_by']
+          ..['resolution_reason'] = body['reason']
+          ..['resolved_at'] = '2026-12-19T11:00:00+00:00';
+        return json(row);
+      }
+    }
     switch (key) {
       case 'GET /api/health':
         return json({'status': 'ok', 'active_model': activeModel});
@@ -106,13 +185,21 @@ class FakeBackend {
           'started_at': '2026-12-19T10:00:00+00:00',
           'ended_at': '2026-12-19T10:00:00+00:00',
           'source_type': 'spot_check',
+          'status': 'completed',
           'verdict': 'FAIL',
+          'ai_verdict': 'FAIL',
+          'final_verdict': 'FAIL',
+          'rule_version': thresholds['rule_version'],
           'edge_chipping_count': 1,
           'surface_defect_count': 0,
           'line_crack_count': 0,
         });
         return json({
           'verdict': 'FAIL',
+          'ai_verdict': 'FAIL',
+          'rule_version': thresholds['rule_version'],
+          'thresholds': _thresholdsPayload,
+          'inspection_id': history.first['id'],
           'counts': {
             'edge_chipping_count': 1,
             'surface_defect_count': 0,
@@ -213,30 +300,82 @@ class FakeBackend {
         running = true;
         batchId = body['batch_id'] as String;
         tileSize = body['tile_size'] as String;
+        openRunId = history.length + 1;
+        history.insert(0, {
+          'id': openRunId,
+          'batch_id': batchId,
+          'tile_size': tileSize,
+          'started_at': '2026-12-18T10:00:00+00:00',
+          'ended_at': null,
+          'source_type': 'line',
+          'status': 'running',
+          'verdict': 'INCOMPLETE',
+          'ai_verdict': null,
+          'final_verdict': null,
+          ...counts,
+        });
         return json(_status, 201);
       case 'POST /api/detection/stop':
         if (!running) {
           return json({'error': 'Detection is not running'}, 409);
         }
+        final verdict = _lineVerdict;
+        _row(openRunId!)!
+          ..addAll(counts)
+          ..['ended_at'] = '2026-12-18T10:30:00+00:00'
+          ..['status'] = 'completed'
+          ..['verdict'] = verdict
+          ..['ai_verdict'] = verdict
+          ..['final_verdict'] = verdict
+          ..['rule_version'] = thresholds['rule_version'];
+        final stopped = {..._status, 'verdict': verdict};
         running = false;
-        final total = counts.values.fold<int>(0, (a, b) => a + b);
-        history.insert(0, {
-          'id': history.length + 1,
-          'batch_id': batchId,
-          'tile_size': tileSize,
-          'started_at': '2026-12-18T10:00:00+00:00',
-          'ended_at': '2026-12-18T10:30:00+00:00',
-          'source_type': 'line',
-          'verdict': total == 0 ? 'PASS' : 'FAIL',
-          ...counts,
+        return json({
+          ...stopped,
+          'running': false,
+          'live_verdict': null,
+          'alert': false,
         });
-        return json(_status);
       case 'GET /api/detection/status':
         return json(_status);
       case 'GET /api/detection/frame':
         return json({'error': 'No frame available yet'}, 404);
       case 'GET /api/history':
-        return json(history);
+        final verdict = request.url.queryParameters['verdict'];
+        return json(verdict == null
+            ? history
+            : history.where((r) => r['verdict'] == verdict).toList());
+      case 'GET /api/settings/thresholds':
+        return json(_thresholdsPayload);
+      case 'PUT /api/settings/thresholds':
+        if (running) {
+          return json(
+              {'error': 'Cannot change thresholds while detection is running'},
+              409);
+        }
+        final body = (jsonDecode(request.body) as Map).cast<String, dynamic>();
+        final next = {...thresholds, ...body};
+        final d = (next['detection'] as num).toDouble();
+        final r = (next['review'] as num).toDouble();
+        final f = (next['fail'] as num).toDouble();
+        if (!(d > 0 && d <= r && r <= f && f <= 1)) {
+          return json({
+            'error':
+                'thresholds must satisfy 0 < detection <= review <= fail <= 1'
+          }, 400);
+        }
+        thresholds = next;
+        thresholdsCustomised = true;
+        return json(_thresholdsPayload);
+      case 'DELETE /api/settings/thresholds':
+        if (running) {
+          return json(
+              {'error': 'Cannot change thresholds while detection is running'},
+              409);
+        }
+        thresholds = Map.of(defaultThresholds);
+        thresholdsCustomised = false;
+        return json(_thresholdsPayload);
       case 'GET /api/history/export':
         return http.Response('id,batch_id,verdict\n1,B-42,FAIL\n', 200,
             headers: {'content-type': 'text/csv'});
@@ -288,6 +427,8 @@ Map<String, dynamic> historyRow({
   int edge = 1,
   int surface = 0,
   int crack = 0,
+  String status = 'completed',
+  String? aiVerdict,
 }) =>
     {
       'id': id,
@@ -299,7 +440,10 @@ Map<String, dynamic> historyRow({
       'surface_defect_count': surface,
       'line_crack_count': crack,
       'source_type': sourceType,
+      'status': status,
       'verdict': verdict,
+      'ai_verdict': aiVerdict ?? (verdict == 'INCOMPLETE' ? null : verdict),
+      'final_verdict': verdict == 'INCOMPLETE' ? null : verdict,
     };
 
 /// The two viewports every screen is checked on.

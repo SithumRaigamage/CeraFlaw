@@ -112,7 +112,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
       }
       if (_filter == 'line' && r.sourceType != 'line') return false;
       if (_filter == 'spot' && r.sourceType != 'spot_check') return false;
-      if (_filter == 'fail' && r.verdict == 'PASS') return false;
+      if (_filter == 'review' && !r.isOpenReview) return false;
+      if (_filter == 'fail' && r.verdict != 'FAIL') return false;
+      if (_filter == 'incomplete' && r.status != 'incomplete') return false;
       return true;
     }).toList();
   }
@@ -121,8 +123,56 @@ class _HistoryScreenState extends State<HistoryScreen> {
     showAdaptiveDetail(
       context,
       title: 'Batch ${r.batchId}',
-      child: _InspectionDetail(inspection: r, dateFormat: _date),
+      child: _InspectionDetail(
+        inspection: r,
+        dateFormat: _date,
+        onResolve: r.isOpenReview ? (verdict) => _resolve(r, verdict) : null,
+      ),
     );
+  }
+
+  /// Asks for a reason and name, then records the human decision on an
+  /// open REVIEW. The AI verdict is kept by the backend.
+  Future<void> _resolve(Inspection r, String verdict) async {
+    final scope = AppScope.of(context);
+    final input = await showDialog<({String reason, String name})>(
+      context: context,
+      builder: (_) => _ResolveDialog(
+        verdict: verdict,
+        initialName: scope.settings.operatorName,
+      ),
+    );
+    if (input == null || !mounted) return;
+    try {
+      await scope.api.resolveInspection(
+        r.id,
+        verdict: verdict,
+        reason: input.reason,
+        resolvedBy: input.name,
+      );
+      await scope.settings.setOperatorName(input.name);
+      if (!mounted) return;
+      Navigator.of(context).pop(); // close the detail view
+      _reload();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Batch ${r.batchId} marked $verdict')),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Could not resolve'),
+          content: Text(e.message),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    }
   }
 
   @override
@@ -205,9 +255,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         children: [
                           for (final (key, label) in const [
                             ('all', 'All'),
+                            ('review', 'Needs review'),
+                            ('fail', 'Fail'),
+                            ('incomplete', 'Incomplete'),
                             ('line', 'Line Station'),
                             ('spot', 'Spot Check'),
-                            ('fail', 'Defects / Fail'),
                           ])
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
@@ -250,11 +302,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                     title:
                                         Text('${r.batchId} (${r.tileSize} cm)'),
                                     subtitle: Text(
-                                      '${_date.format(r.startedAt)}\n'
+                                      '${_date.format(r.startedAt)}'
+                                      '${r.isResolved ? ' • Resolved' : ''}\n'
                                       'Edge: ${r.counts.edgeChipping} • Surface: ${r.counts.surfaceDefect} • Crack: ${r.counts.lineCrack}',
                                     ),
                                     isThreeLine: true,
-                                    trailing: VerdictBadge(verdict: r.verdict),
+                                    trailing:
+                                        VerdictBadge(verdict: r.displayVerdict),
                                   ),
                                 );
                               },
@@ -298,8 +352,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                           DataCell(Text(r.tileSize)),
                                           DataCell(
                                               Text(_date.format(r.startedAt))),
-                                          DataCell(
-                                              VerdictBadge(verdict: r.verdict)),
+                                          DataCell(VerdictBadge(
+                                              verdict: r.displayVerdict)),
                                           DataCell(
                                               Text('${r.counts.edgeChipping}')),
                                           DataCell(Text(
@@ -370,21 +424,29 @@ class _StatusMessage extends StatelessWidget {
 }
 
 class _InspectionDetail extends StatelessWidget {
-  const _InspectionDetail({required this.inspection, required this.dateFormat});
+  const _InspectionDetail({
+    required this.inspection,
+    required this.dateFormat,
+    this.onResolve,
+  });
 
   final Inspection inspection;
   final DateFormat dateFormat;
+
+  /// Set for an open REVIEW; called with PASS or FAIL.
+  final void Function(String verdict)? onResolve;
 
   @override
   Widget build(BuildContext context) {
     final r = inspection;
     final textTheme = Theme.of(context).textTheme;
     final ended = r.endedAt;
+    final resolvedAt = r.resolvedAt;
     return Column(
       key: const ValueKey('inspection-detail'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        VerdictBanner(verdict: r.verdict),
+        VerdictBanner(verdict: r.displayVerdict),
         const SizedBox(height: 12),
         Text(
           '${r.sourceType == 'spot_check' ? 'Photo spot-check' : 'Line station run'}'
@@ -396,6 +458,85 @@ class _InspectionDetail extends StatelessWidget {
           '${ended == null ? '' : ' • Ended ${dateFormat.format(ended)}'}',
           style: textTheme.bodySmall,
         ),
+        if (r.ruleVersion != null || r.modelName != null)
+          Text(
+            [
+              if (r.ruleVersion != null) 'Rules ${r.ruleVersion}',
+              if (r.modelName != null) r.modelName!,
+            ].join(' • '),
+            style: textTheme.bodySmall,
+          ),
+        if (r.isResolved) ...[
+          const SizedBox(height: 12),
+          Container(
+            key: const ValueKey('resolution'),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.person_outline, size: 18),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'AI said ${r.aiVerdict ?? 'REVIEW'}. '
+                        'Resolved as ${r.verdict} by ${r.resolvedBy ?? 'operator'}'
+                        '${resolvedAt == null ? '' : ' on ${dateFormat.format(resolvedAt)}'}.',
+                        style: textTheme.bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+                if (r.resolutionReason != null) ...[
+                  const SizedBox(height: 4),
+                  Text('Reason: ${r.resolutionReason}',
+                      style: textTheme.bodyMedium),
+                ],
+              ],
+            ),
+          ),
+        ],
+        if (onResolve != null) ...[
+          const SizedBox(height: 16),
+          Text('Needs a decision',
+              style:
+                  textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(
+            'Check the tile by eye, then confirm the result. '
+            'The AI verdict is kept for the record.',
+            style: textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              FilledButton.icon(
+                key: const ValueKey('resolve-pass'),
+                style: gloveButtonStyle(),
+                onPressed: () => onResolve!('PASS'),
+                icon: Icon(VerdictStyle.pass.icon),
+                label: const Text('Confirm PASS'),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('resolve-fail'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(160, AppSizes.gloveTarget),
+                ),
+                onPressed: () => onResolve!('FAIL'),
+                icon: Icon(VerdictStyle.fail.icon),
+                label: const Text('Confirm FAIL'),
+              ),
+            ],
+          ),
+        ],
         const Divider(height: 24),
         for (final (style, count) in [
           (DefectStyle.edgeChipping, r.counts.edgeChipping),
@@ -427,6 +568,87 @@ class _InspectionDetail extends StatelessWidget {
                 style: textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.bold)),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ResolveDialog extends StatefulWidget {
+  const _ResolveDialog({required this.verdict, required this.initialName});
+
+  final String verdict;
+  final String initialName;
+
+  @override
+  State<_ResolveDialog> createState() => _ResolveDialogState();
+}
+
+class _ResolveDialogState extends State<_ResolveDialog> {
+  final _form = GlobalKey<FormState>();
+  final _reason = TextEditingController();
+  late final _name = TextEditingController(text: widget.initialName);
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    _name.dispose();
+    super.dispose();
+  }
+
+  String? _required(String? v) =>
+      (v == null || v.trim().isEmpty) ? 'Required' : null;
+
+  void _submit() {
+    if (!_form.currentState!.validate()) return;
+    Navigator.pop(
+        context, (reason: _reason.text.trim(), name: _name.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Mark as ${widget.verdict}?'),
+      content: SizedBox(
+        width: 420,
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                key: const ValueKey('resolve-reason'),
+                controller: _reason,
+                maxLength: 500,
+                minLines: 1,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Reason',
+                  hintText: 'For example: glaze vein, not a crack',
+                ),
+                validator: _required,
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                key: const ValueKey('resolve-name'),
+                controller: _name,
+                maxLength: 100,
+                decoration: const InputDecoration(labelText: 'Your name'),
+                validator: _required,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('resolve-submit'),
+          onPressed: _submit,
+          child: Text('Mark ${widget.verdict}'),
         ),
       ],
     );

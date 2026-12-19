@@ -82,8 +82,16 @@ class _DetectionScreenState extends State<DetectionScreen> {
     _timer?.cancel();
     final api = AppScope.of(context).api;
     try {
-      await api.stopDetection();
-      if (mounted) Navigator.of(context).pop();
+      final stopped = await api.stopDetection();
+      if (!mounted) return;
+      final verdict = stopped.verdict;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop();
+      if (verdict != null) {
+        messenger.showSnackBar(SnackBar(
+          content: Text('Batch ${widget.batchId} saved: $verdict'),
+        ));
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -130,6 +138,10 @@ class _DetectionScreenState extends State<DetectionScreen> {
                     style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 8),
                 _RunStateChip(running: _status?.running),
+                if (_status?.liveVerdict != null) ...[
+                  const SizedBox(height: 12),
+                  _LiveVerdict(status: _status!),
+                ],
                 const Divider(height: 24),
                 for (final (style, value) in [
                   (DefectStyle.edgeChipping, counts?.edgeChipping ?? 0),
@@ -290,6 +302,81 @@ class _RunStateChip extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Verdict for the counts so far, plus a warning once the run would FAIL.
+class _LiveVerdict extends StatelessWidget {
+  const _LiveVerdict({required this.status});
+
+  final DetectionStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final verdict = status.liveVerdict!;
+    final style = VerdictStyle.of(verdict);
+    final fg = style.foreground(context);
+    final cs = Theme.of(context).colorScheme;
+    final limit = status.runFailDefects;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          key: ValueKey('live-verdict-${style.key}'),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: style.color.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: style.color.withValues(alpha: 0.6)),
+          ),
+          child: Row(
+            children: [
+              Icon(style.icon, color: fg, size: 28),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text('Live verdict: $verdict',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(color: fg, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+        ),
+        if (status.alert) ...[
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              key: const ValueKey('live-alert'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: cs.errorContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.report, color: cs.onErrorContainer, size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      limit == null
+                          ? 'This run will FAIL. Check the line now.'
+                          : 'This run will FAIL: the limit of $limit counted '
+                              'defects is reached. Check the line now.',
+                      style: TextStyle(
+                          color: cs.onErrorContainer,
+                          fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
