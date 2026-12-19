@@ -111,8 +111,17 @@ flowchart LR
 
 ## 5. Business Rules & Verdict Logic
 
-| Condition | Verdict | Rationale |
-|---|---|---|
-| `total_defects == 0` | **PASS** | Tile meets visual QC standard |
-| `line_crack_count > 0` OR `total_defects >= 2` OR `max_confidence >= 0.60` | **FAIL** | Structural crack or high-confidence/multiple defects |
-| `total_defects == 1` AND `max_confidence < 0.60` | **REVIEW** | Borderline single surface/edge anomaly requiring human confirmation |
+Decided in [ADR 0010](../architecture/adr/0010-verdict-rules.md) and the [MVP+ scope](mvp-plus-scope.md). Rules apply in order after the photo quality gate and merging of overlapping boxes (IoU > 0.5). Thresholds are configurable: detection 0.25, review 0.40, fail 0.60.
+
+| Order | Condition | Verdict | Rationale |
+|---|---|---|---|
+| 1 | Photo is blurred, badly exposed or does not show exactly one tile | **RETAKE** (not saved) | No verdict without a usable image |
+| 2 | Line run did not finish (crash, power loss) | **INCOMPLETE** | Never report PASS for an unchecked run |
+| 3 | Any defect (including crack) with confidence >= 0.60 | **FAIL** | High-confidence defect |
+| 4 | Spot-check: 2 or more defects with confidence >= 0.40 | **FAIL** | Multiple defects |
+| 4 | Line run: counted defects >= `CERAFLAW_RUN_FAIL_DEFECTS` (default 5) | **FAIL** | Interim batch rule until per-tile verdicts |
+| 5 | Any crack with confidence 0.25 to < 0.60 | **REVIEW** | Possible structural crack; human confirms (set `CERAFLAW_CRACK_ALWAYS_FAILS=true` to FAIL instead) |
+| 6 | Any other defect with confidence 0.40 to < 0.60 | **REVIEW** | Borderline anomaly |
+| 7 | No defect, or only non-crack detections < 0.40 | **PASS** | Meets visual QC standard |
+
+A supervisor can resolve a REVIEW to PASS or FAIL with a reason; the AI verdict is kept alongside the final verdict. Pass rate = PASS / (PASS + FAIL) on final verdicts; open REVIEW, INCOMPLETE and demo runs are reported separately.

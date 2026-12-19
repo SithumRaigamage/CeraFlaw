@@ -6,6 +6,16 @@ All notable changes to CeraFlaw are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- MVP+ release scope (`docs/product/mvp-plus-scope.md`): backlog audit, verdict,
+  shift-handoff and batch-traceability edge cases, and epic 25 (CF-2501 to CF-2509).
+- ADR 0010: one verdict engine with RETAKE and INCOMPLETE states and configurable
+  thresholds.
+
+### Changed
+- Business rules table updated to the ADR 0010 verdict rules; user stories now list
+  Photo Spot-Check and the dashboard, and mark history filter and CSV export as Partial.
+
 ## [1.0.0]
 
 ### Added
