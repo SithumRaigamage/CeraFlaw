@@ -23,6 +23,7 @@ and keep the summary table in sync.
 | CF-203 | Start an inspection | Must | Done |
 | CF-204 | Clear message when an inspection cannot start | Must | Done |
 | CF-205 | Configure the list of tile sizes | Could | To do |
+| CF-206 | Inspect a single tile photo (Photo Spot-Check) | Must | Partial |
 | CF-301 | Watch the annotated live feed | Must | Done |
 | CF-302 | See live counts per defect type | Must | Done |
 | CF-303 | Know when the video source has ended | Should | Done |
@@ -34,10 +35,11 @@ and keep the summary table in sync.
 | CF-501 | View production history | Must | Done |
 | CF-502 | Refresh history | Should | Done |
 | CF-503 | Clear all history | Should | Done |
-| CF-504 | Filter and search history | Should | To do |
-| CF-505 | Export history to CSV | Should | To do |
+| CF-504 | Filter and search history | Should | Partial |
+| CF-505 | Export history to CSV | Should | Partial |
 | CF-506 | Delete a single inspection | Could | To do |
 | CF-507 | See defect trends over time | Could | To do |
+| CF-508 | See quality KPIs on a dashboard | Should | Partial |
 | CF-601 | Write shift notes | Should | Done |
 | CF-602 | Delete a note | Should | Done |
 | CF-603 | Link a note to an inspection | Could | To do |
@@ -60,7 +62,7 @@ and keep the summary table in sync.
 | CF-1005 | Trust CI before merging | Must | Done |
 | CF-1006 | Swap the model without code changes | Must | Done |
 | CF-1007 | Ship the backend with the desktop app | Should | To do |
-| CF-1008 | Protect the API on a shared network | Could | To do |
+| CF-1008 | Protect the API on a shared network | Could | Superseded by CF-2509 |
 
 ---
 
@@ -130,6 +132,15 @@ and keep the summary table in sync.
 *Priority:* Could · *Status:* To do
 
 - Given I edit the tile size list (in Settings or backend config), then the Start screen shows exactly that list.
+
+### CF-206 Inspect a single tile photo (Photo Spot-Check)
+
+**As a** Field inspector, **I want** to inspect one tile from a photo or upload and get a verdict, **so that** I can spot-check tiles away from the line.
+
+*Priority:* Must · *Status:* Partial (`POST /api/inspect/image`, `inspect_hub_screen.dart`; verdict rules, quality gate and demo separation are fixed by CF-2501, CF-2502 and CF-2507)
+
+- Given a batch ID, a tile size and a photo (camera, gallery or sample tile), when I inspect, then I see the annotated image, each defect with type and confidence, and a PASS, REVIEW or FAIL verdict.
+- The result is saved to history as a spot-check unless I choose not to save it.
 
 ## Epic 3: Live monitoring
 
@@ -224,7 +235,7 @@ and keep the summary table in sync.
 
 ### CF-504 Filter and search history
 
-*Priority:* Should · *Status:* To do
+*Priority:* Should · *Status:* Partial (filter by source and verdict in the app; no batch/date search yet, see CF-2504)
 
 - When I type a batch ID or choose a date range or tile size, then only matching inspections are shown.
 
@@ -232,7 +243,7 @@ and keep the summary table in sync.
 
 **As a** Supervisor, **I want** to export history, **so that** I can use it in reports and spreadsheets.
 
-*Priority:* Should · *Status:* To do
+*Priority:* Should · *Status:* Partial (`exportHistoryCsv` shows a copy dialog; saving to a file is not built)
 
 - When I press Export, then a CSV with the visible rows and all columns is saved to a location I pick.
 
@@ -247,6 +258,14 @@ and keep the summary table in sync.
 *Priority:* Could · *Status:* To do
 
 - Then I see a chart of defects per day and per type for a chosen period.
+
+### CF-508 See quality KPIs on a dashboard
+
+**As a** Supervisor, **I want** pass rate, total defects, top defect and a Pareto of defect types, **so that** I see quality at a glance.
+
+*Priority:* Should · *Status:* Partial (`dashboard_screen.dart`; REVIEW is counted as fail and demo runs are included until CF-2503 and CF-2507)
+
+- Given saved inspections, then the dashboard shows inspections, pass rate, total defects, top defect type and counts per type.
 
 ## Epic 6: Notes
 
