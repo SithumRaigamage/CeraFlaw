@@ -9,6 +9,8 @@ class Inspection {
     required this.startedAt,
     required this.counts,
     this.endedAt,
+    this.sourceType = 'line',
+    this.verdict = 'PASS',
   });
 
   final int id;
@@ -17,6 +19,8 @@ class Inspection {
   final DateTime startedAt;
   final DateTime? endedAt;
   final DefectCounts counts;
+  final String sourceType;
+  final String verdict;
 
   factory Inspection.fromJson(Map<String, dynamic> json) => Inspection(
         id: (json['id'] as num).toInt(),
@@ -27,5 +31,7 @@ class Inspection {
             ? null
             : DateTime.parse(json['ended_at'] as String).toLocal(),
         counts: DefectCounts.fromJson(json),
+        sourceType: json['source_type'] as String? ?? 'line',
+        verdict: json['verdict'] as String? ?? 'PASS',
       );
 }
