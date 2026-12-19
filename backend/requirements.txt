@@ -3,4 +3,4 @@ flask-cors>=4.0
 numpy>=1.26
 opencv-python>=5.1.0.95
 ultralytics>=8.2
-waitress>=3.0
+waitress>=3.0.2
