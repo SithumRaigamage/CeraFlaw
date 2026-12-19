@@ -96,6 +96,23 @@ void main() {
         });
       });
 
+      testWidgets('deleted items offline state recovers on Retry',
+          (tester) async {
+        final backend = FakeBackend()..online = false;
+        await pumpApp(tester, size: size, backend: backend);
+        await tester.tap(find.text('History'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('open-deleted-items')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('deleted-error')), findsOneWidget);
+        expect(find.textContaining('Cannot reach'), findsOneWidget);
+        backend.online = true;
+        await tester.tap(find.byKey(const ValueKey('offline-retry')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('deleted-empty')), findsOneWidget);
+        expect(find.text('No deleted items'), findsOneWidget);
+      });
+
       testWidgets('saving an address reports whether it answered',
           (tester) async {
         final backend = FakeBackend();

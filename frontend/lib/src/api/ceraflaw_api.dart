@@ -419,14 +419,21 @@ class CeraFlawApi {
     bool? acknowledged,
     bool? resolved,
     String? batchId,
+    String? rule,
+    String? severity,
     int limit = 100,
+    int offset = 0,
   }) async {
     final query = <String, String>{
       if (acknowledged != null) 'acknowledged': '$acknowledged',
       if (resolved != null) 'resolved': '$resolved',
       if (batchId != null && batchId.trim().isNotEmpty)
         'batch_id': batchId.trim(),
+      if (rule != null && rule.trim().isNotEmpty) 'rule': rule.trim(),
+      if (severity != null && severity.trim().isNotEmpty)
+        'severity': severity.trim(),
       'limit': '$limit',
+      if (offset > 0) 'offset': '$offset',
     };
     final r = await _send(
         _client.get(_uri('/api/alerts').replace(queryParameters: query)));
@@ -500,8 +507,23 @@ class CeraFlawApi {
     );
   }
 
-  Future<String> exportHistoryCsv() async {
-    final r = await _send(_client.get(_uri('/api/history/export')));
+  Future<String> exportHistoryCsv({
+    String? verdict,
+    String? batchId,
+    bool includeDemo = false,
+    bool includeDeleted = false,
+  }) async {
+    final query = <String, String>{
+      if (verdict != null && verdict.trim().isNotEmpty)
+        'verdict': verdict.trim(),
+      if (batchId != null && batchId.trim().isNotEmpty)
+        'batch_id': batchId.trim(),
+      if (includeDemo) 'include_demo': 'true',
+      if (includeDeleted) 'include_deleted': 'true',
+    };
+    final uri = _uri('/api/history/export')
+        .replace(queryParameters: query.isEmpty ? null : query);
+    final r = await _send(_client.get(uri));
     return r.body;
   }
 

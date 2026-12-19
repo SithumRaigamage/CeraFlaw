@@ -548,7 +548,12 @@ class FakeBackend {
         return json(_alertRulesPayload);
       case 'GET /api/alerts':
         final q = request.url.queryParameters;
-        final rows = alerts.where((a) {
+        final limit = int.tryParse(q['limit'] ?? '') ?? 100;
+        final offset = int.tryParse(q['offset'] ?? '') ?? 0;
+        final rule = q['rule'];
+        final severity = q['severity'];
+        final batch = q['batch_id'];
+        final filtered = alerts.where((a) {
           final ack = q['acknowledged'];
           if (ack != null &&
               (a['acknowledged_at'] != null) != (ack == 'true')) {
@@ -558,9 +563,11 @@ class FakeBackend {
           if (res != null && (a['resolved_at'] != null) != (res == 'true')) {
             return false;
           }
-          final batch = q['batch_id'];
+          if (rule != null && a['rule'] != rule) return false;
+          if (severity != null && a['severity'] != severity) return false;
           return batch == null || a['batch_id'] == batch;
         }).toList();
+        final rows = filtered.skip(offset).take(limit).toList();
         return json({
           'alerts': rows,
           'unacknowledged_count':
@@ -895,6 +902,13 @@ class FakeBackend {
         thresholdsCustomised = false;
         return json(_thresholdsPayload);
       case 'GET /api/history/export':
+        final verdict = request.url.queryParameters['verdict'];
+        if (verdict != null &&
+            !const {'PASS', 'REVIEW', 'FAIL', 'INCOMPLETE'}.contains(verdict)) {
+          return json(
+              {'error': 'verdict must be PASS, REVIEW, FAIL or INCOMPLETE'},
+              400);
+        }
         return http.Response('id,batch_id,verdict\n1,B-42,FAIL\n', 200,
             headers: {'content-type': 'text/csv'});
       case 'DELETE /api/history':

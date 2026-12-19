@@ -172,6 +172,12 @@ void main() {
       expect(open.alerts.single.severity, 'critical');
       expect(open.alerts.single.acknowledged, isFalse);
 
+      final byRule = await api.alerts(rule: 'crack', severity: 'warning');
+      expect(byRule.alerts.single.id, 1);
+
+      final paged = await api.alerts(limit: 1, offset: 1);
+      expect(paged.alerts.single.id, 1);
+
       final acked = await api.acknowledgeAlert(2,
           acknowledgedBy: 'Dilani', comment: 'Line stopped');
       expect(acked.acknowledged, isTrue);
@@ -232,6 +238,20 @@ void main() {
       expect(result.deleted, 2);
       expect(result.exported, contains('history-before-purge'));
       expect(backend.history, isEmpty);
+    });
+  });
+
+  group('export history csv', () {
+    test('accepts valid verdict filter and rejects invalid verdict', () async {
+      final csv = await api.exportHistoryCsv(
+        verdict: 'FAIL',
+        batchId: 'B-42',
+        includeDemo: true,
+        includeDeleted: true,
+      );
+      expect(csv, contains('batch_id'));
+      expect(backend.calls.last, 'GET /api/history/export');
+      expect(() => api.exportHistoryCsv(verdict: 'INVALID'), apiError(400));
     });
   });
 }
