@@ -38,6 +38,28 @@ void main() {
           semantics.dispose();
         });
       }
+
+      testWidgets(
+          'Live detection meets tap-target and contrast rules ($name, $theme)',
+          (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpApp(tester, size: size, darkMode: dark);
+        await tester.tap(find.text('Inspect'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Live Line Station'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+            find.byKey(const ValueKey('line-operator')), 'Nimal');
+        await tester.tap(find.text('Start Line Inspection'));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(find.text('Live Line Inspection'), findsOneWidget);
+
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        semantics.dispose();
+      });
     }
   }
 }

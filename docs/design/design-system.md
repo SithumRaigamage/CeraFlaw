@@ -79,3 +79,19 @@ Audit of Dashboard, Inspect Hub, Live Detection, History and More at 390x844 and
 | 9 | Primary actions were default `40 dp` buttons | Dashboard, Inspect, Live | `gloveButtonStyle()` (56 dp) |
 | 10 | No first-run guidance; empty history was bare text; offline history showed a raw error with no retry | Dashboard, History | Onboarding card, empty and error states with actions |
 | 11 | Detected regions showed only label and confidence | Spot-check | Tappable rows open a defect detail view |
+
+### Second factory-floor audit (Dec 2026)
+
+Re-checked Dashboard, Inspect Hub, Live Detection, History and More at 390x844 and
+1400x1000. Detection now has its own tap-target and contrast check in
+`test/accessibility_test.dart`.
+
+| # | Finding | Screen | Fix |
+|---|---|---|---|
+| 12 | No guidance before the first spot-check; form fields were shorter than the Live Line fields; plain error text | Inspect Hub | Added `Ready for a tile photo` empty-state card, outlined 56 dp fields and an `errorContainer` error card |
+| 13 | Live Line start errors were plain red text | Inspect Hub | Error sits in an `errorContainer` card with an icon (`line-error`) |
+| 14 | Phone Finish button fell below the fold under the live feed and stats | Live Detection | Finish is pinned in a bottom bar with the 56 dp glove style; desktop keeps it in the side panel |
+| 15 | Live counts were 24 px with 16 px labels; live verdict changes were silent to screen readers | Live Detection | Counts are 28 px with 18 px labels; the live verdict is a live region; waiting state has a camera-off icon and white text |
+| 16 | Dashboard KPI numbers were 24 px with 12 px labels | Dashboard | Values use 28 px `headlineMedium`, labels use `bodyMedium` for 1 m reading |
+| 17 | Model list error had no Retry action; `Use` buttons looked 40 dp tall | More | Added a `Retry` button (`models-retry`) and 48 dp `Use` buttons |
+| 18 | Phone History cards did not show the inspection mode | History | Card subtitle starts with `Spot check` or `Line` before time and defects |

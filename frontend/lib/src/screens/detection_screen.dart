@@ -113,73 +113,76 @@ class _DetectionScreenState extends State<DetectionScreen> {
           color: Colors.black,
           alignment: Alignment.center,
           child: _frame == null
-              ? const Text('Waiting for camera...',
-                  style: TextStyle(color: Colors.white70))
+              ? const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.videocam_off_outlined,
+                        color: Colors.white70, size: 36),
+                    SizedBox(height: 8),
+                    Text('Waiting for camera...',
+                        style: TextStyle(color: Colors.white)),
+                  ],
+                )
               : Image.memory(_frame!,
                   gaplessPlayback: true, fit: BoxFit.contain),
         ),
       ),
     );
 
-    final statsPanel = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Batch ${widget.batchId}',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleLarge
-                        ?.copyWith(fontWeight: FontWeight.bold)),
-                Text('Tile size: ${widget.tileSize} cm',
-                    style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 8),
-                _RunStateChip(running: _status?.running),
-                if (_status?.liveVerdict != null) ...[
-                  const SizedBox(height: 12),
-                  _LiveVerdict(status: _status!),
-                ],
-                const Divider(height: 24),
-                for (final (style, value) in [
-                  (DefectStyle.edgeChipping, counts?.edgeChipping ?? 0),
-                  (DefectStyle.surfaceDefect, counts?.surfaceDefect ?? 0),
-                  (DefectStyle.lineCrack, counts?.lineCrack ?? 0),
-                ])
-                  _CountRow(style.label, '$value',
-                      leading: DefectMarker(style, size: 18)),
-                const Divider(height: 24),
-                _CountRow('Total defects', counts?.total.toString() ?? '0',
-                    leading: Icon(Icons.functions,
-                        size: 18, color: Theme.of(context).colorScheme.primary),
-                    bold: true),
-                if (_status != null && !_status!.running)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 10),
-                    child: Text('Video source ended — tap Finish to save run.'),
-                  ),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text(_error!,
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error)),
-                  ),
-              ],
-            ),
-          ),
+    final statsCard = Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Batch ${widget.batchId}',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold)),
+            Text('Tile size: ${widget.tileSize} cm',
+                style: Theme.of(context).textTheme.bodyMedium),
+            const SizedBox(height: 8),
+            _RunStateChip(running: _status?.running),
+            if (_status?.liveVerdict != null) ...[
+              const SizedBox(height: 12),
+              _LiveVerdict(status: _status!),
+            ],
+            const Divider(height: 24),
+            for (final (style, value) in [
+              (DefectStyle.edgeChipping, counts?.edgeChipping ?? 0),
+              (DefectStyle.surfaceDefect, counts?.surfaceDefect ?? 0),
+              (DefectStyle.lineCrack, counts?.lineCrack ?? 0),
+            ])
+              _CountRow(style.label, '$value',
+                  leading: DefectMarker(style, size: 20)),
+            const Divider(height: 24),
+            _CountRow('Total defects', counts?.total.toString() ?? '0',
+                leading: Icon(Icons.functions,
+                    size: 20, color: Theme.of(context).colorScheme.primary),
+                bold: true),
+            if (_status != null && !_status!.running)
+              const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: Text('Video source ended — tap Finish to save run.'),
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(_error!,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error)),
+              ),
+          ],
         ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          style: gloveButtonStyle(),
-          onPressed: _stopping ? null : _stop,
-          icon: const Icon(Icons.stop_circle_outlined),
-          label: Text(_stopping ? 'Finishing...' : 'Finish Inspection'),
-        ),
-      ],
+      ),
+    );
+    final finishButton = FilledButton.icon(
+      key: const ValueKey('finish-inspection'),
+      style: gloveButtonStyle(),
+      onPressed: _stopping ? null : _stop,
+      icon: const Icon(Icons.stop_circle_outlined),
+      label: Text(_stopping ? 'Finishing...' : 'Finish Inspection'),
     );
 
     return PopScope(
@@ -200,18 +203,35 @@ class _DetectionScreenState extends State<DetectionScreen> {
                     Expanded(flex: 3, child: videoBox),
                     const SizedBox(width: 20),
                     SizedBox(
-                        width: 320,
-                        child: SingleChildScrollView(child: statsPanel)),
+                      width: 320,
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            statsCard,
+                            const SizedBox(height: 16),
+                            finishButton,
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               );
             }
-            return ListView(
-              padding: const EdgeInsets.all(16),
+            return Column(
               children: [
-                videoBox,
-                const SizedBox(height: 16),
-                statsPanel,
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [videoBox, const SizedBox(height: 16), statsCard],
+                  ),
+                ),
+                SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: finishButton,
+                ),
               ],
             );
           },
@@ -236,18 +256,18 @@ class _CountRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          SizedBox(width: 22, child: Center(child: leading)),
+          SizedBox(width: 24, child: Center(child: leading)),
           const SizedBox(width: 10),
           Expanded(
             child: Text(label,
                 style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 18,
                     fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
           ),
           Text(value,
               style: Theme.of(context)
                   .textTheme
-                  .headlineSmall
+                  .headlineMedium
                   ?.copyWith(fontWeight: FontWeight.bold)),
         ],
       ),
@@ -323,26 +343,29 @@ class _LiveVerdict extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          key: ValueKey('live-verdict-${style.key}'),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: style.color.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: style.color.withValues(alpha: 0.6)),
-          ),
-          child: Row(
-            children: [
-              Icon(style.icon, color: fg, size: 28),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text('Live verdict: $verdict',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(color: fg, fontWeight: FontWeight.w800)),
-              ),
-            ],
+        Semantics(
+          liveRegion: true,
+          child: Container(
+            key: ValueKey('live-verdict-${style.key}'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: style.color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: style.color.withValues(alpha: 0.6)),
+            ),
+            child: Row(
+              children: [
+                Icon(style.icon, color: fg, size: 28),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('Live verdict: $verdict',
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(color: fg, fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ),
           ),
         ),
         if (status.alert) ...[

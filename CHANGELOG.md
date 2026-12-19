@@ -40,6 +40,10 @@ All notable changes to CeraFlaw are recorded here. The format follows
     history removed from the app), and the Station API key field in Settings. History
     has a Show demo data toggle: demo rows are hidden by default and load only when it
     is on. Widget tests cover all five screens at phone and desktop sizes.
+  - App UI audit at phone and desktop sizes: guided empty state and outlined fields in
+    Photo Spot-Check, error cards on both Inspect tabs, a pinned Finish button and
+    larger counts on Live Detection, larger Dashboard KPI values, a Retry action and
+    48 dp Use buttons in More, and the inspection mode on phone History cards.
 - One verdict engine, `backend/ceraflaw/verdict.py` (ADR 0010, CF-2501): spot-checks
   and line runs share the PASS / REVIEW / FAIL rules, overlapping boxes are merged, and
   every record stores its AI verdict, rule version, thresholds, model name and SHA-256.

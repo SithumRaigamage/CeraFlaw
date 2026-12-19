@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/ceraflaw_api.dart';
 import '../app_scope.dart';
 import '../models/analytics_summary.dart';
+import '../theme/app_theme.dart';
 import 'manual_screen.dart';
 import 'notes_screen.dart';
 import 'settings_screen.dart';
@@ -96,8 +97,27 @@ class _MoreScreenState extends State<MoreScreen> {
                         );
                       }
                       if (snapshot.hasError || !snapshot.hasData) {
-                        return const Text(
-                            'Connect to backend to view and switch YOLO models.');
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                    'Connect to backend to view and switch YOLO models.'),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton(
+                                key: const ValueKey('models-retry'),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize:
+                                      const Size(80, AppSizes.minTarget),
+                                ),
+                                onPressed: _reloadModels,
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        );
                       }
                       final data = snapshot.data!;
                       return Column(
@@ -118,6 +138,10 @@ class _MoreScreenState extends State<MoreScreen> {
                               trailing: m.active
                                   ? const Chip(label: Text('Active'))
                                   : OutlinedButton(
+                                      style: OutlinedButton.styleFrom(
+                                        minimumSize:
+                                            const Size(72, AppSizes.minTarget),
+                                      ),
                                       onPressed: _switching
                                           ? null
                                           : () => _selectModel(m.name),

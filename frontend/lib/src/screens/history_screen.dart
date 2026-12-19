@@ -371,7 +371,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                         Text('${r.batchId} (${r.tileSize} cm)'
                                             '${r.isDemo ? ' • DEMO' : ''}'),
                                     subtitle: Text(
-                                      '${_date.format(r.startedAt)}'
+                                      '${r.sourceType == 'spot_check' ? 'Spot check' : 'Line'}'
+                                      ' • ${_date.format(r.startedAt)}'
                                       '${r.isResolved ? ' • Resolved' : ''}\n'
                                       'Edge: ${r.counts.edgeChipping} • Surface: ${r.counts.surfaceDefect} • Crack: ${r.counts.lineCrack}',
                                     ),

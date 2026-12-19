@@ -190,9 +190,10 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
                   textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(
                     labelText: 'Operator name',
+                    border: OutlineInputBorder(),
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
@@ -200,6 +201,7 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
                         controller: _batch,
                         decoration: const InputDecoration(
                           labelText: 'Batch / Lot ID',
+                          border: OutlineInputBorder(),
                         ),
                       ),
                     ),
@@ -209,6 +211,7 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
                         controller: _tileSize,
                         decoration: const InputDecoration(
                           labelText: 'Tile Size (cm)',
+                          border: OutlineInputBorder(),
                         ),
                       ),
                     ),
@@ -258,15 +261,62 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Card(
+              key: const ValueKey('spot-error'),
               color: Theme.of(context).colorScheme.errorContainer,
               child: Padding(
                 padding: const EdgeInsets.all(14),
-                child: Text(_error!,
-                    style: TextStyle(
-                        color: Theme.of(context).colorScheme.onErrorContainer)),
+                child: Row(
+                  children: [
+                    Icon(Icons.error_outline,
+                        color: Theme.of(context).colorScheme.onErrorContainer),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(_error!,
+                          style: TextStyle(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onErrorContainer,
+                              fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
+        if (!_busy && _error == null && _result == null) ...[
+          const SizedBox(height: 16),
+          Card(
+            key: const ValueKey('spot-empty'),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.center_focus_strong_outlined,
+                      size: 36, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Ready for a tile photo',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 4),
+                        Text(
+                          'No result yet. Take a photo, upload an image, or try the sample tile. The verdict and defect details will appear here.',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         if (_result != null && !_busy) ...[
           const SizedBox(height: 16),
           _SpotCheckResultCard(
@@ -654,9 +704,31 @@ class _LiveLineTabState extends State<_LiveLineTab> {
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: 10),
-                      Text(_error!,
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.error)),
+                      Container(
+                        key: const ValueKey('line-error'),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.error_outline,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onErrorContainer),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(_error!,
+                                  style: TextStyle(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onErrorContainer,
+                                      fontWeight: FontWeight.w600)),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                     const SizedBox(height: 16),
                     FilledButton.icon(
