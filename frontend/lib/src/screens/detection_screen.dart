@@ -128,18 +128,20 @@ class _DetectionScreenState extends State<DetectionScreen> {
                         ?.copyWith(fontWeight: FontWeight.bold)),
                 Text('Tile size: ${widget.tileSize} cm',
                     style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 8),
+                _RunStateChip(running: _status?.running),
                 const Divider(height: 24),
-                _CountRow('Edge chipping',
-                    counts?.edgeChipping.toString() ?? '0', AppColors.edgeChip),
-                _CountRow(
-                    'Surface defects',
-                    counts?.surfaceDefect.toString() ?? '0',
-                    AppColors.surfaceDefect),
-                _CountRow('Line / crack', counts?.lineCrack.toString() ?? '0',
-                    AppColors.lineCrack),
+                for (final (style, value) in [
+                  (DefectStyle.edgeChipping, counts?.edgeChipping ?? 0),
+                  (DefectStyle.surfaceDefect, counts?.surfaceDefect ?? 0),
+                  (DefectStyle.lineCrack, counts?.lineCrack ?? 0),
+                ])
+                  _CountRow(style.label, '$value',
+                      leading: DefectMarker(style, size: 18)),
                 const Divider(height: 24),
                 _CountRow('Total defects', counts?.total.toString() ?? '0',
-                    Theme.of(context).colorScheme.primary,
+                    leading: Icon(Icons.functions,
+                        size: 18, color: Theme.of(context).colorScheme.primary),
                     bold: true),
                 if (_status != null && !_status!.running)
                   const Padding(
@@ -159,6 +161,7 @@ class _DetectionScreenState extends State<DetectionScreen> {
         ),
         const SizedBox(height: 16),
         FilledButton.icon(
+          style: gloveButtonStyle(),
           onPressed: _stopping ? null : _stop,
           icon: const Icon(Icons.stop_circle_outlined),
           label: Text(_stopping ? 'Finishing...' : 'Finish Inspection'),
@@ -206,11 +209,12 @@ class _DetectionScreenState extends State<DetectionScreen> {
 }
 
 class _CountRow extends StatelessWidget {
-  const _CountRow(this.label, this.value, this.color, {this.bold = false});
+  const _CountRow(this.label, this.value,
+      {required this.leading, this.bold = false});
 
   final String label;
   final String value;
-  final Color color;
+  final Widget leading;
   final bool bold;
 
   @override
@@ -219,23 +223,72 @@ class _CountRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
+          SizedBox(width: 22, child: Center(child: leading)),
           const SizedBox(width: 10),
           Expanded(
             child: Text(label,
                 style: TextStyle(
+                    fontSize: 16,
                     fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
           ),
           Text(value,
               style: Theme.of(context)
                   .textTheme
-                  .titleMedium
+                  .headlineSmall
                   ?.copyWith(fontWeight: FontWeight.bold)),
         ],
+      ),
+    );
+  }
+}
+
+/// Shows whether the line worker is still counting, with icon + text.
+class _RunStateChip extends StatelessWidget {
+  const _RunStateChip({required this.running});
+
+  final bool? running;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final (icon, text, bg, fg) = switch (running) {
+      true => (
+          Icons.play_circle_fill,
+          'Counting',
+          cs.primaryContainer,
+          cs.onPrimaryContainer
+        ),
+      false => (
+          Icons.pause_circle_filled,
+          'Stopped',
+          cs.surfaceContainerHighest,
+          cs.onSurface
+        ),
+      null => (
+          Icons.hourglass_top,
+          'Connecting',
+          cs.surfaceContainerHighest,
+          cs.onSurface
+        ),
+    };
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        key: const ValueKey('run-state'),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: fg),
+            const SizedBox(width: 6),
+            Text(text,
+                style: TextStyle(color: fg, fontWeight: FontWeight.w600)),
+          ],
+        ),
       ),
     );
   }

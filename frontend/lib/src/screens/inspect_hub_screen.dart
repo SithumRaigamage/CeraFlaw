@@ -170,8 +170,6 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
                         controller: _batch,
                         decoration: const InputDecoration(
                           labelText: 'Batch / Lot ID',
-                          border: OutlineInputBorder(),
-                          isDense: true,
                         ),
                       ),
                     ),
@@ -181,8 +179,6 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
                         controller: _tileSize,
                         decoration: const InputDecoration(
                           labelText: 'Tile Size (cm)',
-                          border: OutlineInputBorder(),
-                          isDense: true,
                         ),
                       ),
                     ),
@@ -194,6 +190,7 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
                   runSpacing: 10,
                   children: [
                     FilledButton.icon(
+                      style: gloveButtonStyle(),
                       onPressed: _busy
                           ? null
                           : () => _pickAndInspect(ImageSource.camera),
@@ -201,6 +198,7 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
                       label: const Text('Take Photo'),
                     ),
                     FilledButton.tonalIcon(
+                      style: gloveButtonStyle(),
                       onPressed: _busy
                           ? null
                           : () => _pickAndInspect(ImageSource.gallery),
@@ -208,6 +206,9 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
                       label: const Text('Upload Image'),
                     ),
                     OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(160, AppSizes.gloveTarget),
+                      ),
                       onPressed: _busy ? null : _inspectSampleTile,
                       icon: const Icon(Icons.science_outlined),
                       label: const Text('Try Sample Tile'),
@@ -259,51 +260,17 @@ class _SpotCheckResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final verdictColor = AppColors.forVerdict(result.verdict);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: verdictColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: verdictColor.withValues(alpha: 0.45)),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    result.verdict == 'PASS'
-                        ? Icons.check_circle
-                        : Icons.error_outline,
-                    color: verdictColor,
-                    size: 28,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Verdict: ${result.verdict}',
-                          style: TextStyle(
-                            color: verdictColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                          ),
-                        ),
-                        Text(
-                          '${result.totalDefects} defect(s) • ${result.inferenceMs.toStringAsFixed(0)} ms • ${result.model}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            VerdictBanner(
+              verdict: result.verdict,
+              details: '${result.totalDefects} defect(s) • '
+                  '${result.inferenceMs.toStringAsFixed(0)} ms • '
+                  '${result.model}',
             ),
             if (annotatedBytes != null) ...[
               const SizedBox(height: 14),
@@ -318,32 +285,34 @@ class _SpotCheckResultCard extends StatelessWidget {
               runSpacing: 8,
               children: [
                 _CountChip(
-                    label: 'Edge Chipping',
-                    count: result.counts.edgeChipping,
-                    color: AppColors.edgeChip),
+                    style: DefectStyle.edgeChipping,
+                    count: result.counts.edgeChipping),
                 _CountChip(
-                    label: 'Surface Defect',
-                    count: result.counts.surfaceDefect,
-                    color: AppColors.surfaceDefect),
+                    style: DefectStyle.surfaceDefect,
+                    count: result.counts.surfaceDefect),
                 _CountChip(
-                    label: 'Line / Crack',
-                    count: result.counts.lineCrack,
-                    color: AppColors.lineCrack),
+                    style: DefectStyle.lineCrack,
+                    count: result.counts.lineCrack),
               ],
             ),
             if (result.detections.isNotEmpty) ...[
               const Divider(height: 24),
               Text('Detected Regions',
                   style: Theme.of(context).textTheme.titleSmall),
+              Text('Tap a region for details',
+                  style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 6),
-              for (final d in result.detections)
+              for (final (i, d) in result.detections.indexed)
                 ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.adjust, size: 18),
+                  key: ValueKey('detection-$i'),
+                  minTileHeight: AppSizes.gloveTarget,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  leading: DefectMarker(DefectStyle.of(d.type), size: 20),
                   title: Text(d.label),
-                  trailing: Text(
-                      '${(d.confidence * 100).toStringAsFixed(0)}% (${d.severity})'),
+                  subtitle: Text(
+                      '${(d.confidence * 100).toStringAsFixed(0)}% confidence • ${d.severity} severity'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showDefectDetail(context, d),
                 ),
             ],
           ],
@@ -353,26 +322,126 @@ class _SpotCheckResultCard extends StatelessWidget {
   }
 }
 
-class _CountChip extends StatelessWidget {
-  const _CountChip({
-    required this.label,
-    required this.count,
-    required this.color,
-  });
+/// Opens the detail view for one detected defect region.
+Future<void> showDefectDetail(BuildContext context, DefectDetectionItem d) {
+  final style = DefectStyle.of(d.type);
+  return showAdaptiveDetail(
+    context,
+    title: style.label,
+    child: DefectDetailView(item: d),
+  );
+}
 
-  final String label;
+class DefectDetailView extends StatelessWidget {
+  const DefectDetailView({super.key, required this.item});
+
+  final DefectDetectionItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DefectStyle.of(item.type);
+    final textTheme = Theme.of(context).textTheme;
+    final pct = (item.confidence * 100).clamp(0, 100).toStringAsFixed(0);
+    final severityStyle = switch (item.severity.toLowerCase()) {
+      'high' => VerdictStyle.fail,
+      'low' => VerdictStyle.pass,
+      _ => VerdictStyle.review,
+    };
+    final b = item.bbox;
+    final hasBox = b.length >= 4;
+
+    Widget row(String label, Widget value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              SizedBox(
+                  width: 110, child: Text(label, style: textTheme.bodySmall)),
+              Expanded(child: value),
+            ],
+          ),
+        );
+
+    return Column(
+      key: const ValueKey('defect-detail'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            DefectMarker(style, size: 28),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text('Model label: ${item.label}',
+                  style: textTheme.bodyMedium),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        row(
+          'Confidence',
+          Row(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    minHeight: 12,
+                    value: item.confidence.clamp(0.0, 1.0),
+                    color: style.color,
+                    backgroundColor: style.color.withValues(alpha: 0.14),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text('$pct%',
+                  style: textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold)),
+            ],
+          ),
+        ),
+        row(
+          'Severity',
+          Row(
+            children: [
+              Icon(severityStyle.icon,
+                  size: 18, color: severityStyle.foreground(context)),
+              const SizedBox(width: 6),
+              Text(item.severity.toUpperCase(),
+                  style: TextStyle(
+                      color: severityStyle.foreground(context),
+                      fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+        if (hasBox)
+          row(
+            'Location (px)',
+            Text(
+              '(${b[0].round()}, ${b[1].round()}) to '
+              '(${b[2].round()}, ${b[3].round()}), '
+              '${(b[2] - b[0]).abs().round()} x ${(b[3] - b[1]).abs().round()}',
+            ),
+          ),
+        const Divider(height: 24),
+        Text('What to check',
+            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 4),
+        Text(style.guidance, style: textTheme.bodyMedium),
+      ],
+    );
+  }
+}
+
+class _CountChip extends StatelessWidget {
+  const _CountChip({required this.style, required this.count});
+
+  final DefectStyle style;
   final int count;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return Chip(
-      avatar: CircleAvatar(
-        backgroundColor: color,
-        child: Text('$count',
-            style: const TextStyle(color: Colors.white, fontSize: 12)),
-      ),
-      label: Text(label),
+      avatar: DefectMarker(style, size: 18),
+      label: Text('${style.label}: $count'),
     );
   }
 }
@@ -491,6 +560,7 @@ class _LiveLineTabState extends State<_LiveLineTab> {
                     ],
                     const SizedBox(height: 16),
                     FilledButton.icon(
+                      style: gloveButtonStyle(),
                       onPressed: _busy ? null : _start,
                       icon: const Icon(Icons.play_arrow),
                       label:
