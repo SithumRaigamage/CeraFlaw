@@ -42,6 +42,7 @@ class DetectionWorker:
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._lock = threading.Lock()
+        self._frame_cond = threading.Condition(self._lock)
         self._latest_jpeg: bytes | None = None
         self._frame_id = 0
         self._counts: dict[str, int] = dict(ZERO_COUNTS)
@@ -50,11 +51,28 @@ class DetectionWorker:
         self._last_preview = 0.0
         self._progress_interval = progress_interval
         self.on_progress: ProgressFn | None = None
-        self.error: str | None = None
+        self._error: str | None = None
+        self._frames_processed = 0
 
     @property
     def running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
+
+    @property
+    def frames_processed(self) -> int:
+        """Number of frames inspected in the current run (rule V17)."""
+        with self._lock:
+            return self._frames_processed
+
+    @property
+    def error(self) -> str | None:
+        with self._lock:
+            return self._error
+
+    @error.setter
+    def error(self, value: str | None) -> None:
+        with self._lock:
+            self._error = value
 
     @property
     def counts(self) -> dict[str, int]:
@@ -78,6 +96,13 @@ class DetectionWorker:
         with self._lock:
             return self._frame_id
 
+    def wait_for_frame(self, last_id: int, timeout: float = 0.5) -> tuple[int, bytes | None]:
+        """Block until a frame newer than ``last_id`` is available, or ``timeout`` elapses."""
+        with self._frame_cond:
+            if (self._frame_id == last_id or self._latest_jpeg is None) and self.running:
+                self._frame_cond.wait(timeout=timeout)
+            return self._frame_id, self._latest_jpeg
+
     def start(self) -> None:
         if self.running:
             raise RuntimeError("Detection is already running")
@@ -88,7 +113,8 @@ class DetectionWorker:
             self._counts = dict(ZERO_COUNTS)
             self._crack_confidences = []
             self._latest_jpeg = None
-        self.error = None
+            self._frames_processed = 0
+            self._error = None
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, name="detection", daemon=True)
         self._thread.start()
@@ -129,10 +155,12 @@ class DetectionWorker:
         try:
             while not self._stop.is_set():
                 ok, frame = cap.read()
-                if not ok:
+                if not ok or frame is None:
                     log.info("Video source ended")
                     break
                 annotated = self._counter.process_frame(frame)
+                with self._lock:
+                    self._frames_processed += 1
                 self._snapshot(annotated)
                 if self.show_window:
                     cv2.imshow("CeraFlaw", annotated)
@@ -149,6 +177,8 @@ class DetectionWorker:
             cap.release()
             if self.show_window:
                 cv2.destroyAllWindows()
+            with self._frame_cond:
+                self._frame_cond.notify_all()
             log.info("Detection stopped: %s", self.counts)
 
     def _report_progress(self) -> None:
@@ -170,9 +200,10 @@ class DetectionWorker:
             if ok:
                 jpeg = buf.tobytes()
                 self._last_preview = now
-        with self._lock:
+        with self._frame_cond:
             self._counts = counts
             self._crack_confidences = cracks
             if jpeg is not None:
                 self._latest_jpeg = jpeg
                 self._frame_id += 1
+                self._frame_cond.notify_all()

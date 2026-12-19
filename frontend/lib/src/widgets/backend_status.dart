@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../theme/app_theme.dart';
+import 'offline_help.dart';
 
 /// Small indicator showing whether the backend is reachable.
 class BackendStatus extends StatefulWidget {
@@ -52,12 +53,27 @@ class _BackendStatusState extends State<BackendStatus> {
               compact ? 'Offline' : 'Backend offline'
             ),
         };
+        final offline = snapshot.data == false;
+        void recheck() {
+          final next = AppScope.of(context).api.isHealthy();
+          // Block body: an arrow would return the Future to setState.
+          setState(() {
+            _healthy = next;
+          });
+        }
+
         return Tooltip(
-          message: 'Tap to re-check the backend',
+          message: offline
+              ? 'Backend offline: tap for help'
+              : 'Tap to re-check the backend',
           child: InkWell(
+            key: const ValueKey('backend-status'),
             borderRadius: BorderRadius.circular(24),
-            onTap: () =>
-                setState(() => _healthy = AppScope.of(context).api.isHealthy()),
+            // Offline: explain why and how to fix it instead of silently
+            // retrying, which is all a phone user could do before.
+            onTap: offline
+                ? () => showOfflineHelp(context, onRetry: recheck)
+                : recheck,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: AppSizes.minTarget),
               child: Padding(

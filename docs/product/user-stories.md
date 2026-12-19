@@ -137,7 +137,7 @@ and keep the summary table in sync.
 
 **As a** Field inspector, **I want** to inspect one tile from a photo or upload and get a verdict, **so that** I can spot-check tiles away from the line.
 
-*Priority:* Must · *Status:* Partial (`POST /api/inspect/image`, `inspect_hub_screen.dart`; verdict rules and provenance done in CF-2501 (`verdict.py`); quality gate and demo separation still open in CF-2502 and CF-2507)
+*Priority:* Must · *Status:* Partial (`POST /api/inspect/image`, `inspect_hub_screen.dart`; verdict rules and provenance done in CF-2501 (`verdict.py`); photo quality gate RETAKE and operator field done in CF-2502/CF-2505; demo separation and evidence image view still open in CF-2507)
 
 - Given a batch ID, a tile size and a photo (camera, gallery or sample tile), when I inspect, then I see the annotated image, each defect with type and confidence, and a PASS, REVIEW or FAIL verdict.
 - The result is saved to history as a spot-check unless I choose not to save it.
@@ -263,7 +263,7 @@ and keep the summary table in sync.
 
 **As a** Supervisor, **I want** pass rate, total defects, top defect and a Pareto of defect types, **so that** I see quality at a glance.
 
-*Priority:* Should · *Status:* Partial (`dashboard_screen.dart`; PASS, open REVIEW, FAIL and INCOMPLETE are shown separately with an Open Reviews KPI (CF-2503); demo runs are included until CF-2507)
+*Priority:* Should · *Status:* Partial (`dashboard_screen.dart`; PASS, open REVIEW, FAIL and INCOMPLETE are shown separately with an Open Reviews KPI (CF-2503); demo runs are excluded from the backend summary and History by default, and History has a Show demo data toggle (CF-2507))
 
 - Given saved inspections, then the dashboard shows inspections, pass rate, total defects, top defect type and counts per type.
 

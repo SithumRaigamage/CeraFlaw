@@ -17,6 +17,7 @@ a change to behaviour should update the matching document in the same pull reque
 | | [Go-to-market](product/go-to-market.md) | You need ICP, pricing tiers, and the 3-minute demo script |
 | UI/UX Design | [Design system](design/design-system.md) | You need color tokens, breakpoints, and component specs |
 | | [Wireframes & IA](design/wireframes.md) | You want the navigation map and phone/desktop screen mockups |
+| | [UI previews](design/previews/README.md) | You want saved screenshots of the current phone and desktop screens |
 | Architecture | [Overview](architecture/overview.md) | You are new to the code |
 | | [Tech stack](architecture/tech-stack.md) | You want to know what each technology does and why it was picked |
 | | [Security architecture](architecture/security-architecture.md) | You need trust boundaries, STRIDE threat model, and compliance |
@@ -27,6 +28,7 @@ a change to behaviour should update the matching document in the same pull reque
 | | [Model card](ml/model-card.md) | You are working with the detection model |
 | | [Dataset card](ml/dataset-card.md) | You need the classes, weights and dataset tooling |
 | | [Dataset plan](ml/dataset-plan.md) | You are collecting, labelling or splitting training data, or judging a new model |
+| | [Open datasets](ml/open-datasets.md) | You want more defect types from public datasets (Roboflow, Kaggle, Mendeley) or RF-DETR |
 | | [On-device export](ml/on-device-export.md) | You are exporting a model to Core ML or LiteRT for phones |
 | Quality | [Test strategy](testing/strategy.md) | You are writing or running tests |
 | Operations | [Configuration](operations/configuration.md) | You are setting up a machine |

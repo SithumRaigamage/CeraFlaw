@@ -4,6 +4,7 @@ import 'dashboard_screen.dart';
 import 'history_screen.dart';
 import 'inspect_hub_screen.dart';
 import 'more_screen.dart';
+import '../widgets/brand_mark.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -78,8 +79,23 @@ class _AppShellState extends State<AppShell> {
                 onDestinationSelected: (i) => setState(() => _index = i),
                 labelType: NavigationRailLabelType.all,
                 leading: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Image.asset('assets/logo.png', width: 44, height: 44),
+                  padding: const EdgeInsets.fromLTRB(0, 20, 0, 12),
+                  child: Column(
+                    children: [
+                      const BrandMark(size: 44),
+                      const SizedBox(height: 6),
+                      ExcludeSemantics(
+                        child: Text(
+                          'CeraFlaw',
+                          style:
+                              Theme.of(context).textTheme.labelMedium?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.4,
+                                  ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 destinations: const [
                   NavigationRailDestination(

@@ -114,6 +114,8 @@ void main() {
         await pumpApp(tester, size: size);
         await tester.tap(find.text('Inspect'));
         await tester.pumpAndSettle();
+        await tester.enterText(
+            find.byKey(const ValueKey('spot-operator')), 'Nimal');
         await tester.tap(find.text('Try Sample Tile'));
         await tester.pumpAndSettle();
 
@@ -197,6 +199,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Live Line Station'));
     await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('line-operator')), 'Nimal');
     await tester.tap(find.text('Start Line Inspection'));
     await tester.pump();
     await tester.pump();

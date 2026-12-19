@@ -10,7 +10,8 @@ void main() {
     expect(find.text('No inspections yet'), findsOneWidget);
   });
 
-  testWidgets('clear history after confirmation', (tester) async {
+  testWidgets('history has no clear-all button, only Deleted items',
+      (tester) async {
     final backend = FakeBackend()
       ..history.add({
         'id': 1,
@@ -28,12 +29,8 @@ void main() {
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('OLD'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Clear history'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Clear'));
-    await tester.pumpAndSettle();
-    expect(find.text('No inspections yet'), findsOneWidget);
+    expect(find.byTooltip('Clear history'), findsNothing);
+    expect(find.byTooltip('Deleted items'), findsOneWidget);
   });
 
   testWidgets('shows error when backend is offline', (tester) async {

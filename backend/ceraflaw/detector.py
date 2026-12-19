@@ -94,7 +94,12 @@ class DefectCounter:
 
     def process_frame(self, frame: np.ndarray) -> np.ndarray:
         """Detect, track and count defects. Returns an annotated copy of the frame."""
-        frame = cv2.resize(frame, self.frame_size)
+        if frame is None or frame.size == 0:
+            raise ValueError("Frame is empty")
+        if (frame.shape[1], frame.shape[0]) != self.frame_size:
+            frame = cv2.resize(frame, self.frame_size)
+        else:
+            frame = frame.copy()
         boxes: dict[str, list[tuple[float, float, float, float]]] = {k: [] for k in DEFECT_TYPES}
         confs: dict[str, list[float]] = {k: [] for k in DEFECT_TYPES}
         floor = self.min_confidence()
@@ -163,9 +168,15 @@ def inspect_image(
     The verdict comes from :mod:`ceraflaw.verdict`: overlapping boxes are merged first,
     and detections below the detection threshold are dropped.
     """
+    if frame is None or frame.size == 0:
+        raise ValueError("Frame is empty")
     th = thresholds or Thresholds()
-    resized = cv2.resize(frame, frame_size)
-    annotated = resized.copy()
+    if (frame.shape[1], frame.shape[0]) != frame_size:
+        resized = cv2.resize(frame, frame_size)
+        annotated = resized.copy()
+    else:
+        resized = frame
+        annotated = frame.copy()
     raw: list[dict[str, Any]] = []
     for x1, y1, x2, y2, conf, cls in predict(resized):
         key = defect_type_for_class(int(cls), class_names)

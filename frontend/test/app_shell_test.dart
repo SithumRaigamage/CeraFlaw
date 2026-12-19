@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -21,6 +21,29 @@ void main() {
     expect(find.text('Inspect'), findsOneWidget);
     expect(find.text('History'), findsOneWidget);
     expect(find.text('More'), findsOneWidget);
+  });
+
+  testWidgets('brand mark sits in the rail on desktop and the title on phone',
+      (tester) async {
+    await pumpApp(tester, size: desktopSize);
+    final rail = find.byType(NavigationRail);
+    expect(
+      find.descendant(
+          of: rail, matching: find.byKey(const ValueKey('brand-mark'))),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: rail, matching: find.text('CeraFlaw')),
+        findsOneWidget);
+
+    await pumpApp(tester, size: phoneSize);
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byKey(const ValueKey('brand-mark')),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shows offline when backend is down', (tester) async {

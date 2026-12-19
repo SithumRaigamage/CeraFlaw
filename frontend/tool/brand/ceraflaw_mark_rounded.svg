@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#24466E"/>
+      <stop offset="1" stop-color="#14263F"/>
+    </linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F5F2EB"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(0 0) scale(1.0)">
+    <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+    <g transform="translate(512 512) scale(1.0) translate(-512 -512)">
+      <!-- Viewfinder brackets -->
+      <g fill="none" stroke="#5CC8FF" stroke-width="44" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M196 336 V244 a48 48 0 0 1 48 -48 H336"/>
+        <path d="M688 196 H780 a48 48 0 0 1 48 48 V336"/>
+        <path d="M828 688 V780 a48 48 0 0 1 -48 48 H688"/>
+        <path d="M336 828 H244 a48 48 0 0 1 -48 -48 V688"/>
+      </g>
+      <!-- Porcelain tile -->
+      <rect x="300" y="300" width="424" height="424" rx="52" fill="url(#tile)"/>
+      <!-- Hairline crack from the top edge -->
+      <path d="M478 300 L530 404 L482 474 L566 560 L540 620"
+            fill="none" stroke="#1B3556" stroke-width="22"
+            stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>
