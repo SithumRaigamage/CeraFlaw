@@ -1,13 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../models/alerts.dart';
 import '../models/analytics_summary.dart';
+import '../models/backend_health.dart';
 import '../models/batch_view.dart';
 import '../models/detection_status.dart';
 import '../models/handoff.dart';
 import '../models/inspection.dart';
+import '../models/server_note.dart';
 import '../models/spot_check_result.dart';
 import '../models/thresholds.dart';
 
@@ -24,6 +28,10 @@ class ApiException implements Exception {
 
   /// The parsed error body, when there is one.
   final Map<String, dynamic>? details;
+
+  /// True when no HTTP answer came back at all (offline, wrong address,
+  /// firewall, timeout), as opposed to the backend answering with an error.
+  bool get isNetworkError => statusCode == null;
 
   @override
   String toString() => message;
@@ -65,6 +73,9 @@ class CeraFlawApi {
     final http.Response response;
     try {
       response = await request.timeout(_timeout);
+    } on TimeoutException {
+      throw ApiException('Cannot reach the CeraFlaw backend at $baseUrl: '
+          'no answer within ${_timeout.inSeconds} s');
     } catch (e) {
       throw ApiException('Cannot reach the CeraFlaw backend at $baseUrl');
     }
@@ -86,6 +97,18 @@ class CeraFlawApi {
 
   Map<String, dynamic> _json(http.Response r) =>
       (jsonDecode(r.body) as Map).cast<String, dynamic>();
+
+  Map<String, String> get _jsonHeaders => {'Content-Type': 'application/json'};
+
+  Future<http.Response> _postJson(String path, Map<String, dynamic> body) =>
+      _send(_client.post(_uri(path),
+          headers: _jsonHeaders, body: jsonEncode(body)));
+
+  /// Version, active model and station name of the backend.
+  Future<BackendHealth> health() async {
+    final r = await _send(_client.get(_uri('/api/health')));
+    return BackendHealth.fromJson(_json(r));
+  }
 
   Future<bool> isHealthy() async {
     try {
@@ -315,6 +338,166 @@ class CeraFlawApi {
       body: jsonEncode({'model': modelName}),
     ));
     return _json(r)['active_model'] as String? ?? modelName;
+  }
+
+  /// Reopens a resolved REVIEW so it can be judged again (rule V21).
+  Future<Inspection> reopenInspection(
+    int id, {
+    required String reason,
+    required String reopenedBy,
+  }) async {
+    final r = await _postJson('/api/inspections/$id/reopen', {
+      'reason': reason.trim(),
+      'reopened_by': reopenedBy.trim(),
+    });
+    return Inspection.fromJson(_json(r));
+  }
+
+  /// Moves one record to another batch. The change is logged.
+  Future<Inspection> correctBatch(
+    int id, {
+    required String batchId,
+    required String correctedBy,
+    String? reason,
+  }) async {
+    final r = await _postJson('/api/inspections/$id/batch', {
+      'batch_id': batchId.trim(),
+      'corrected_by': correctedBy.trim(),
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    });
+    return Inspection.fromJson(_json(r));
+  }
+
+  /// Marks a record as demo data (hidden by default) or as production.
+  Future<Inspection> setDemo(int id, {required bool isDemo}) async {
+    final r = await _postJson('/api/inspections/$id/demo', {'is_demo': isDemo});
+    return Inspection.fromJson(_json(r));
+  }
+
+  /// Merges every record of batch [source] into [target]. Returns how many
+  /// records moved.
+  Future<({String source, String target, int merged})> mergeBatches({
+    required String source,
+    required String target,
+    required String correctedBy,
+    String? reason,
+  }) async {
+    final r = await _postJson('/api/batches/merge', {
+      'source': source.trim(),
+      'target': target.trim(),
+      'corrected_by': correctedBy.trim(),
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    });
+    final data = _json(r);
+    return (
+      source: data['source'] as String? ?? source,
+      target: data['target'] as String? ?? target,
+      merged: (data['merged'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Future<AlertRules> alertRules() async {
+    final r = await _send(_client.get(_uri('/api/settings/alerts')));
+    return AlertRules.fromJson(_json(r));
+  }
+
+  /// Saves only the given alert rule fields.
+  Future<AlertRules> updateAlertRules(Map<String, dynamic> changes) async {
+    final r = await _send(_client.put(_uri('/api/settings/alerts'),
+        headers: _jsonHeaders, body: jsonEncode(changes)));
+    return AlertRules.fromJson(_json(r));
+  }
+
+  /// Resets alert rules to the backend's `CERAFLAW_*` values.
+  Future<AlertRules> resetAlertRules() async {
+    final r = await _send(_client.delete(_uri('/api/settings/alerts')));
+    return AlertRules.fromJson(_json(r));
+  }
+
+  /// Persistent alerts, newest first. Leave a filter null to not filter.
+  Future<AlertList> alerts({
+    bool? acknowledged,
+    bool? resolved,
+    String? batchId,
+    int limit = 100,
+  }) async {
+    final query = <String, String>{
+      if (acknowledged != null) 'acknowledged': '$acknowledged',
+      if (resolved != null) 'resolved': '$resolved',
+      if (batchId != null && batchId.trim().isNotEmpty)
+        'batch_id': batchId.trim(),
+      'limit': '$limit',
+    };
+    final r = await _send(
+        _client.get(_uri('/api/alerts').replace(queryParameters: query)));
+    return AlertList.fromJson(_json(r));
+  }
+
+  Future<AlertItem> acknowledgeAlert(
+    int id, {
+    required String acknowledgedBy,
+    String? comment,
+  }) async {
+    final r = await _postJson('/api/alerts/$id/acknowledge', {
+      'acknowledged_by': acknowledgedBy.trim(),
+      if (comment != null && comment.trim().isNotEmpty)
+        'comment': comment.trim(),
+    });
+    return AlertItem.fromJson(_json(r));
+  }
+
+  /// Notes stored on the backend, optionally for one batch or inspection.
+  Future<List<ServerNote>> serverNotes({
+    String? batchId,
+    int? inspectionId,
+    bool? carryOver,
+  }) async {
+    final query = <String, String>{
+      if (batchId != null && batchId.trim().isNotEmpty)
+        'batch_id': batchId.trim(),
+      if (inspectionId != null) 'inspection_id': '$inspectionId',
+      if (carryOver != null) 'carry_over': '$carryOver',
+    };
+    final r = await _send(_client.get(_uri('/api/notes')
+        .replace(queryParameters: query.isEmpty ? null : query)));
+    return (jsonDecode(r.body) as List)
+        .map((e) => ServerNote.fromJson((e as Map).cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<ServerNote> addServerNote({
+    required String title,
+    required String message,
+    required String author,
+    String? batchId,
+    int? inspectionId,
+    bool carryOver = false,
+  }) async {
+    final r = await _postJson('/api/notes', {
+      'title': title.trim(),
+      'message': message.trim(),
+      'author': author.trim(),
+      if (batchId != null && batchId.trim().isNotEmpty)
+        'batch_id': batchId.trim(),
+      if (inspectionId != null) 'inspection_id': inspectionId,
+      if (carryOver) 'carry_over': true,
+    });
+    return ServerNote.fromJson(_json(r));
+  }
+
+  Future<void> deleteServerNote(int id) async {
+    await _send(_client.delete(_uri('/api/notes/$id')));
+  }
+
+  /// Deletes all history after the backend saves a CSV copy. The backend
+  /// refuses (403) unless `CERAFLAW_ALLOW_PURGE=true`.
+  Future<({String exported, int deleted})> clearHistory() async {
+    final r = await _send(_client.delete(_uri('/api/history')));
+    final data = _json(r);
+    return (
+      exported: data['exported'] as String? ?? '',
+      deleted: (data['deleted'] as num?)?.toInt() ?? 0,
+    );
   }
 
   Future<String> exportHistoryCsv() async {

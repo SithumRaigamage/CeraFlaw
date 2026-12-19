@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
+import '../api/ceraflaw_api.dart';
 import '../app_scope.dart';
 import '../models/analytics_summary.dart';
 import '../theme/app_theme.dart';
 import '../widgets/backend_status.dart';
 import '../widgets/brand_mark.dart';
+import '../widgets/offline_help.dart';
 import 'handoff_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -37,6 +39,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() {
       _summaryFuture = next;
     });
+  }
+
+  Widget _offlineCard(BuildContext context, Object? error) {
+    return Card(
+      key: const ValueKey('dashboard-offline'),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            const Icon(Icons.cloud_off, size: 36),
+            const SizedBox(height: 8),
+            Text(
+              error is ApiException ? error.message : 'Backend offline',
+              textAlign: TextAlign.center,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              errorAdvice(context, error),
+              key: const ValueKey('dashboard-offline-advice'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            OfflineActions(onRetry: _refresh),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -78,6 +112,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Offline comes first so phones see it without scrolling.
+            FutureBuilder<AnalyticsSummary>(
+              future: _summaryFuture,
+              builder: (context, snapshot) {
+                if (!snapshot.hasError) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _offlineCard(context, snapshot.error),
+                );
+              },
+            ),
             _HeroBanner(onNavigateToInspect: widget.onNavigateToInspect),
             const SizedBox(height: 12),
             Card(
@@ -103,30 +148,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: Center(child: CircularProgressIndicator()),
                   );
                 }
-                if (snapshot.hasError) {
-                  return Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        children: [
-                          const Icon(Icons.cloud_off, size: 36),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Backend offline — connect in Settings or start local server.',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          const SizedBox(height: 12),
-                          OutlinedButton.icon(
-                            onPressed: _refresh,
-                            icon: const Icon(Icons.refresh),
-                            label: const Text('Retry'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
+                // Shown at the top of the list instead (see below).
+                if (snapshot.hasError) return const SizedBox.shrink();
 
                 final s = snapshot.data!;
                 if (s.totalInspections == 0) {

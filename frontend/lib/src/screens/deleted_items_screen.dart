@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/ceraflaw_api.dart';
 import '../app_scope.dart';
 import '../models/inspection.dart';
+import '../widgets/offline_help.dart';
 import '../widgets/state_message.dart';
 
 /// Soft-deleted records that can still be restored.
@@ -77,10 +78,8 @@ class _DeletedItemsScreenState extends State<DeletedItemsScreen> {
               icon: Icons.cloud_off,
               title: error is ApiException ? error.message : '$error',
               titleKey: const ValueKey('deleted-error'),
-              action: OutlinedButton(
-                onPressed: _reload,
-                child: const Text('Retry'),
-              ),
+              body: errorAdvice(context, error),
+              action: OfflineActions(onRetry: _reload),
             );
           }
           final rows = snapshot.data!;

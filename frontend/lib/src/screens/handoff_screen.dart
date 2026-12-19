@@ -6,6 +6,7 @@ import '../app_scope.dart';
 import '../models/handoff.dart';
 import '../models/inspection.dart';
 import '../theme/app_theme.dart';
+import '../widgets/offline_help.dart';
 import '../widgets/state_message.dart';
 
 /// Summary of the previous shift for the incoming operator.
@@ -106,10 +107,8 @@ class _HandoffScreenState extends State<HandoffScreen> {
               icon: Icons.cloud_off,
               title: error is ApiException ? error.message : '$error',
               titleKey: const ValueKey('handoff-error'),
-              action: OutlinedButton(
-                onPressed: _reload,
-                child: const Text('Retry'),
-              ),
+              body: errorAdvice(context, error),
+              action: OfflineActions(onRetry: _reload),
             );
           }
           final h = snapshot.data!;

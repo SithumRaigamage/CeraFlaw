@@ -5,6 +5,7 @@ import '../api/ceraflaw_api.dart';
 import '../app_scope.dart';
 import '../models/batch_view.dart';
 import '../theme/app_theme.dart';
+import '../widgets/offline_help.dart';
 import '../widgets/state_message.dart';
 
 /// One page for a batch: every record, verdict counts and one disposition.
@@ -96,10 +97,8 @@ class _BatchScreenState extends State<BatchScreen> {
                     icon: Icons.cloud_off,
                     title: error is ApiException ? error.message : '$error',
                     titleKey: const ValueKey('batch-error'),
-                    action: OutlinedButton(
-                      onPressed: _load,
-                      child: const Text('Retry'),
-                    ),
+                    body: errorAdvice(context, error),
+                    action: OfflineActions(onRetry: _load),
                   );
                 }
                 return _BatchBody(view: snapshot.data!);

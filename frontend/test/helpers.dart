@@ -107,6 +107,44 @@ class FakeBackend {
   bool retakeNext = false;
   final Map<String, Set<String>> batchTileSizes = {};
 
+  /// Mirrors `CERAFLAW_ALLOW_PURGE`: clearing all history is refused unless set.
+  bool allowPurge = false;
+  Map<String, dynamic> alertRules = Map.of(defaultAlertRules);
+  bool alertRulesCustomised = false;
+  final List<Map<String, dynamic>> alerts = [];
+  final List<Map<String, dynamic>> corrections = [];
+
+  static const defaultAlertRules = <String, dynamic>{
+    'enabled': true,
+    'batch_fail_rate_pct': 20.0,
+    'batch_min_records': 5,
+    'line_defect_limit': 5,
+    'crack_alert': true,
+  };
+
+  Map<String, dynamic> get _alertRulesPayload =>
+      {...alertRules, 'customised': alertRulesCustomised};
+
+  /// Same checks as `AlertRules.updated` in the backend.
+  String? _alertRulesError(Map<String, dynamic> next) {
+    final unknown =
+        next.keys.toSet().difference(defaultAlertRules.keys.toSet());
+    if (unknown.isNotEmpty) {
+      return 'Unknown alert settings: ${unknown.join(', ')}';
+    }
+    final rate = (next['batch_fail_rate_pct'] as num).toDouble();
+    if (!(rate > 0 && rate <= 100)) {
+      return 'batch_fail_rate_pct must be between 0 and 100 (exclusive of 0)';
+    }
+    if ((next['batch_min_records'] as num) < 1) {
+      return 'batch_min_records must be at least 1';
+    }
+    if ((next['line_defect_limit'] as num) < 1) {
+      return 'line_defect_limit must be at least 1';
+    }
+    return null;
+  }
+
   static const defaultThresholds = <String, dynamic>{
     'detection': 0.25,
     'review': 0.4,
@@ -322,7 +360,7 @@ class FakeBackend {
       return json({'error': 'API key is required'}, 401);
     }
     final inspectionPath = RegExp(
-      r'^/api/inspections/(\d+)(?:/(resolve|restore|takeover|image))?$',
+      r'^/api/inspections/(\d+)(?:/(resolve|restore|takeover|image|reopen|batch|demo))?$',
     ).firstMatch(request.url.path);
     if (inspectionPath != null) {
       final row = _row(int.parse(inspectionPath.group(1)!));
@@ -397,6 +435,77 @@ class FakeBackend {
           ..['resolved_at'] = '2026-12-19T11:00:00+00:00';
         return json(row);
       }
+      if (action == 'reopen' && request.method == 'POST') {
+        for (final field in ['reason', 'reopened_by']) {
+          if ((body[field] as String? ?? '').trim().isEmpty) {
+            return json({'error': 'reason and reopened_by are required'}, 400);
+          }
+        }
+        if (row['ai_verdict'] != 'REVIEW' || row['resolved_at'] == null) {
+          return json({'error': 'Only a resolved REVIEW can be reopened'}, 409);
+        }
+        row
+          ..['verdict'] = 'REVIEW'
+          ..['final_verdict'] = 'REVIEW'
+          ..['resolved_by'] = null
+          ..['resolution_reason'] = null
+          ..['resolved_at'] = null;
+        return json(row);
+      }
+      if (action == 'batch' && request.method == 'POST') {
+        final by = (body['corrected_by'] as String? ?? '').trim();
+        if (by.isEmpty) return json({'error': 'corrected_by is required'}, 400);
+        final next = (body['batch_id'] as String? ?? '').trim().toUpperCase();
+        if (next.isEmpty) return json({'error': 'batch_id is required'}, 400);
+        corrections.add({
+          'inspection_id': row['id'],
+          'old_batch_id': row['batch_id'],
+          'new_batch_id': next,
+          'corrected_by': by,
+          'reason': body['reason'],
+        });
+        row['batch_id'] = next;
+        return json(row);
+      }
+      if (action == 'demo' && request.method == 'POST') {
+        if (!body.containsKey('is_demo')) {
+          return json({'error': 'is_demo true or false is required'}, 400);
+        }
+        row['is_demo'] = body['is_demo'] == true ? 1 : 0;
+        return json(row);
+      }
+    }
+    final notePath = RegExp(r'^/api/notes/(\d+)$').firstMatch(request.url.path);
+    if (notePath != null && request.method == 'DELETE') {
+      final id = int.parse(notePath.group(1)!);
+      final before = notes.length;
+      notes.removeWhere((n) => n['id'] == id);
+      if (notes.length == before) {
+        return json({'error': 'Note $id not found'}, 404);
+      }
+      return http.Response('', 204);
+    }
+    final ackPath =
+        RegExp(r'^/api/alerts/(\d+)/acknowledge$').firstMatch(request.url.path);
+    if (ackPath != null && request.method == 'POST') {
+      final id = int.parse(ackPath.group(1)!);
+      final body = request.body.isEmpty
+          ? <String, dynamic>{}
+          : (jsonDecode(request.body) as Map).cast<String, dynamic>();
+      final by = (body['acknowledged_by'] as String? ?? '').trim();
+      if (by.isEmpty) {
+        return json({'error': 'acknowledged_by is required'}, 400);
+      }
+      final alert = alerts.where((a) => a['id'] == id).firstOrNull;
+      if (alert == null) return json({'error': 'Alert $id not found'}, 404);
+      if (alert['acknowledged_at'] != null) {
+        return json({'error': 'Alert $id is already acknowledged'}, 409);
+      }
+      alert
+        ..['acknowledged_at'] = '2026-12-19T12:30:00+00:00'
+        ..['acknowledged_by'] = by
+        ..['ack_comment'] = body['comment'];
+      return json(alert);
     }
     if (request.method == 'GET' &&
         request.url.path.startsWith('/api/batches/') &&
@@ -408,7 +517,102 @@ class FakeBackend {
     }
     switch (key) {
       case 'GET /api/health':
-        return json({'status': 'ok', 'active_model': activeModel});
+        return json({
+          'status': 'ok',
+          'version': '1.0.0',
+          'active_model': activeModel,
+          'station': 'station-1',
+          'server_time': '2026-12-19T12:00:00+00:00',
+        });
+      case 'GET /api/settings/alerts':
+        return json(_alertRulesPayload);
+      case 'PUT /api/settings/alerts':
+        final body = request.body.isEmpty
+            ? null
+            : (jsonDecode(request.body) as Map).cast<String, dynamic>();
+        if (body == null || body.isEmpty) {
+          return json(
+              {'error': 'A JSON object with at least one setting is required'},
+              400);
+        }
+        body.remove('customised');
+        final next = {...alertRules, ...body};
+        final problem = _alertRulesError(next);
+        if (problem != null) return json({'error': problem}, 400);
+        alertRules = next;
+        alertRulesCustomised = true;
+        return json(_alertRulesPayload);
+      case 'DELETE /api/settings/alerts':
+        alertRules = Map.of(defaultAlertRules);
+        alertRulesCustomised = false;
+        return json(_alertRulesPayload);
+      case 'GET /api/alerts':
+        final q = request.url.queryParameters;
+        final rows = alerts.where((a) {
+          final ack = q['acknowledged'];
+          if (ack != null &&
+              (a['acknowledged_at'] != null) != (ack == 'true')) {
+            return false;
+          }
+          final res = q['resolved'];
+          if (res != null && (a['resolved_at'] != null) != (res == 'true')) {
+            return false;
+          }
+          final batch = q['batch_id'];
+          return batch == null || a['batch_id'] == batch;
+        }).toList();
+        return json({
+          'alerts': rows,
+          'unacknowledged_count':
+              alerts.where((a) => a['acknowledged_at'] == null).length,
+        });
+      case 'POST /api/batches/merge':
+        final body = (jsonDecode(request.body) as Map).cast<String, dynamic>();
+        if ((body['corrected_by'] as String? ?? '').trim().isEmpty) {
+          return json({'error': 'corrected_by is required'}, 400);
+        }
+        final source = (body['source'] as String? ?? '').trim().toUpperCase();
+        final target = (body['target'] as String? ?? '').trim().toUpperCase();
+        if (source.isEmpty || target.isEmpty) {
+          return json({'error': 'Batch ID is required'}, 400);
+        }
+        var merged = 0;
+        for (final r in history) {
+          if ((r['batch_id'] as String? ?? '').toUpperCase() == source) {
+            r['batch_id'] = target;
+            merged++;
+          }
+        }
+        return json({'source': source, 'target': target, 'merged': merged});
+      case 'GET /api/notes':
+        final batch = request.url.queryParameters['batch_id'];
+        return json(notes
+            .where((n) => batch == null || n['batch_id'] == batch)
+            .toList());
+      case 'POST /api/notes':
+        final body = (jsonDecode(request.body) as Map).cast<String, dynamic>();
+        final title = (body['title'] as String? ?? '').trim();
+        final message = (body['message'] as String? ?? '').trim();
+        if (title.isEmpty || message.isEmpty) {
+          return json({'error': 'title and message are required'}, 400);
+        }
+        if ((body['author'] as String? ?? '').trim().isEmpty) {
+          return json({'error': 'author is required'}, 400);
+        }
+        final note = {
+          'id': notes.fold<int>(0,
+                  (m, n) => (n['id'] as int? ?? 0) > m ? n['id'] as int : m) +
+              1,
+          'title': title,
+          'message': message,
+          'author': (body['author'] as String).trim(),
+          'created_at': '2026-12-19T12:00:00+00:00',
+          'batch_id': body['batch_id'],
+          'inspection_id': body['inspection_id'],
+          'carry_over': body['carry_over'] == true ? 1 : 0,
+        };
+        notes.add(note);
+        return json(note, 201);
       case 'GET /api/analytics/summary':
         return json(_summary);
       case 'GET /api/models':
@@ -694,8 +898,18 @@ class FakeBackend {
         return http.Response('id,batch_id,verdict\n1,B-42,FAIL\n', 200,
             headers: {'content-type': 'text/csv'});
       case 'DELETE /api/history':
+        if (!allowPurge) {
+          return json({
+            'error': 'Clearing all history is disabled; set '
+                'CERAFLAW_ALLOW_PURGE=true to allow it'
+          }, 403);
+        }
+        final deleted = history.length;
         history.clear();
-        return http.Response('', 204);
+        return json({
+          'exported': 'data/exports/history-before-purge-20261219T120000Z.csv',
+          'deleted': deleted,
+        });
     }
     return json({'error': 'not found'}, 404);
   });

@@ -6,6 +6,7 @@ import '../api/ceraflaw_api.dart';
 import '../app_scope.dart';
 import '../models/inspection.dart';
 import '../theme/app_theme.dart';
+import '../widgets/offline_help.dart';
 import '../widgets/state_message.dart';
 import 'batch_screen.dart';
 import 'deleted_items_screen.dart';
@@ -268,12 +269,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
               key: const ValueKey('history-error'),
               icon: Icons.cloud_off,
               title: error is ApiException ? error.message : '$error',
-              body: 'Check the backend URL in More > Settings.',
-              action: OutlinedButton.icon(
-                onPressed: _reload,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
-              ),
+              body: errorAdvice(context, error),
+              action: OfflineActions(onRetry: _reload),
             );
           }
           final allRows = snapshot.data!;
