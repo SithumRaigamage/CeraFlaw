@@ -17,6 +17,7 @@ a change to behaviour should update the matching document in the same pull reque
 | | [Go-to-market](product/go-to-market.md) | You need ICP, pricing tiers, and the 3-minute demo script |
 | UI/UX Design | [Design system](design/design-system.md) | You need color tokens, breakpoints, and component specs |
 | | [Wireframes & IA](design/wireframes.md) | You want the navigation map and phone/desktop screen mockups |
+| | [UI previews](design/previews/README.md) | You want saved screenshots of the current phone and desktop screens |
 | Architecture | [Overview](architecture/overview.md) | You are new to the code |
 | | [Tech stack](architecture/tech-stack.md) | You want to know what each technology does and why it was picked |
 | | [Security architecture](architecture/security-architecture.md) | You need trust boundaries, STRIDE threat model, and compliance |

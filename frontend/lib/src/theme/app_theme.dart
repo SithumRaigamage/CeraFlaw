@@ -223,7 +223,9 @@ class AppTheme {
 /// wider so it can be hit with work gloves.
 ButtonStyle gloveButtonStyle() => FilledButton.styleFrom(
       minimumSize: const Size(160, AppSizes.gloveTarget),
-      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+      // Name the Material typeface so plain button labels keep it everywhere.
+      textStyle: const TextStyle(
+          fontSize: 16, fontWeight: FontWeight.w600, fontFamily: 'Roboto'),
     );
 
 /// Compact pill for lists and tables. Carries an icon so the verdict is

@@ -88,6 +88,26 @@ void main() {
         expect(find.text('Detection is already running'), findsOneWidget);
       });
 
+      testWidgets('Settings keeps fields readable and Save glove-sized',
+          (tester) async {
+        await pumpApp(tester, size: size);
+        await tester.tap(find.text('More'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Settings'));
+        await tester.pumpAndSettle();
+
+        final field = tester.getRect(find.byKey(const ValueKey('backend-url')));
+        expect(
+            field.width,
+            greaterThanOrEqualTo(
+                size.width < AppSizes.wideBreakpoint ? 280 : 600));
+        final save = tester.getRect(find.widgetWithText(FilledButton, 'Save'));
+        expect(save.height, greaterThanOrEqualTo(AppSizes.gloveTarget));
+        expect(save.width, greaterThanOrEqualTo(AppSizes.gloveTarget));
+        expect(save.right, lessThanOrEqualTo(size.width));
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('More shows a Retry action when models cannot load',
           (tester) async {
         final backend = FakeBackend()..online = false;

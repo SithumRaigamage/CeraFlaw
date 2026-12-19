@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
+import '../theme/app_theme.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -66,69 +67,104 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          SwitchListTile(
-            key: const ValueKey('dark-mode'),
-            title: const Text('Dark mode'),
-            secondary:
-                Icon(settings.darkMode ? Icons.dark_mode : Icons.light_mode),
-            value: settings.darkMode,
-            onChanged: (v) => settings.setDarkMode(v),
-          ),
-          const Divider(),
-          ListTile(
-            title: const Text('Operator name'),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: TextField(
-                key: const ValueKey('operator-name'),
-                controller: _operator,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  hintText: 'Name sent with every inspection',
-                ),
-                onSubmitted: (_) => _saveOperator(),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SwitchListTile(
+                    key: const ValueKey('dark-mode'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Dark mode'),
+                    secondary: Icon(
+                        settings.darkMode ? Icons.dark_mode : Icons.light_mode),
+                    value: settings.darkMode,
+                    onChanged: (v) => settings.setDarkMode(v),
+                  ),
+                  const Divider(),
+                  _field(
+                    label: 'Operator name',
+                    fieldKey: const ValueKey('operator-name'),
+                    controller: _operator!,
+                    hint: 'Name sent with every inspection',
+                    textCapitalization: TextCapitalization.words,
+                    onSave: _saveOperator,
+                    buttonLabel: 'Save name',
+                  ),
+                  const Divider(),
+                  _field(
+                    label: 'Station API key',
+                    fieldKey: const ValueKey('api-key'),
+                    controller: _apiKey!,
+                    hint: 'Needed only when the station sets a key',
+                    obscureText: true,
+                    onSave: _saveApiKey,
+                    buttonLabel: 'Save key',
+                  ),
+                  const Divider(),
+                  _field(
+                    label: 'Backend address',
+                    fieldKey: const ValueKey('backend-url'),
+                    controller: _url!,
+                    hint: 'http://127.0.0.1:5000',
+                    onSave: _saveUrl,
+                    buttonLabel: 'Save',
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Settings are saved on this device only.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ),
             ),
-            trailing: FilledButton(
-                onPressed: _saveOperator, child: const Text('Save name')),
           ),
-          const Divider(),
-          ListTile(
-            title: const Text('Station API key'),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: TextField(
-                key: const ValueKey('api-key'),
-                controller: _apiKey,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  hintText: 'Needed only when the station sets a key',
-                ),
-                onSubmitted: (_) => _saveApiKey(),
-              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _field({
+    required String label,
+    required Key fieldKey,
+    required TextEditingController controller,
+    required String hint,
+    required Future<void> Function() onSave,
+    required String buttonLabel,
+    bool obscureText = false,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(label,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          TextField(
+            key: fieldKey,
+            controller: controller,
+            obscureText: obscureText,
+            textCapitalization: textCapitalization,
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              hintText: hint,
             ),
-            trailing: FilledButton(
-                onPressed: _saveApiKey, child: const Text('Save key')),
+            onSubmitted: (_) => onSave(),
           ),
-          const Divider(),
-          ListTile(
-            title: const Text('Backend address'),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: TextField(
-                key: const ValueKey('backend-url'),
-                controller: _url,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  hintText: 'http://127.0.0.1:5000',
-                ),
-                onSubmitted: (_) => _saveUrl(),
-              ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              style: gloveButtonStyle(),
+              onPressed: onSave,
+              child: Text(buttonLabel),
             ),
-            trailing:
-                FilledButton(onPressed: _saveUrl, child: const Text('Save')),
           ),
         ],
       ),

@@ -231,9 +231,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < AppSizes.wideBreakpoint;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Production History'),
+        title: Text(compact ? 'History' : 'Production History'),
         actions: [
           IconButton(
               tooltip: 'Export CSV',

@@ -3,6 +3,8 @@
 **Role:** UI/UX Designer  
 **Purpose:** Visual layout blueprints and navigation architecture for both **Phone (390x844)** and **Desktop/Tablet (1400x1000)** viewports.
 
+Saved screenshots of the current screens are in [previews/README.md](previews/README.md).
+
 ---
 
 ## 1. Information Architecture
@@ -215,7 +217,7 @@ fields use outlined 56 dp boxes. A missing operator or backend error shows an
 
 ### 2.3 History & CSV Export
 
-- **Header:** Search by Batch ID + filter `ChoiceChip`s (`All`, `Needs review`, `Fail`, `Incomplete`, `Line Station`, `Spot Check`) + `Show demo data` toggle (`FilterChip`) + `Export CSV`, `Refresh`, `Batch view`, `Deleted items` actions. `Needs review` shows open REVIEWs only; `Fail` shows FAIL only. Demo rows are excluded by default and load only when `Show demo data` is on. The app has no Clear-all action; purge stays backend-only with `CERAFLAW_ALLOW_PURGE`.
+- **Header:** On phone the app bar title is the compact `History`; on desktop it is `Production History`. Search by Batch ID + filter `ChoiceChip`s (`All`, `Needs review`, `Fail`, `Incomplete`, `Line Station`, `Spot Check`) + `Show demo data` toggle (`FilterChip`) + `Export CSV`, `Refresh`, `Batch view`, `Deleted items` actions. `Needs review` shows open REVIEWs only; `Fail` shows FAIL only. Demo rows are excluded by default and load only when `Show demo data` is on. The app has no Clear-all action; purge stays backend-only with `CERAFLAW_ALLOW_PURGE`.
 - **Phone:** Scrollable cards showing mode icon, Batch ID, tile size, `Spot check` or `Line` + timestamp + Resolved in the subtitle, defect breakdown, `• DEMO` label for demo rows, and `VerdictBadge`.
 - **Desktop:** Full `DataTable` with Batch ID (with `• DEMO` when demo), Mode, Tile Size, Started, Verdict, Edge Chipping, Surface Defects, Line/Crack, and Total. Rows are at least 48 dp tall.
 - **Row tap (both):** opens Inspection Detail: verdict banner, mode and tile size, operator/station/shift, start/end time, rule version and model, evidence image for a spot-check, `Open batch` and `Delete` actions, per-class counts with markers, total. A resolved REVIEW adds "AI said REVIEW. Resolved as PASS by Ana on ..." and the reason. Delete needs a reason and name, then the row moves to Deleted items.
@@ -272,6 +274,16 @@ fields use outlined 56 dp boxes. A missing operator or backend error shows an
 
 ---
 
+### 2.5 Settings (More > Settings)
+
+- Full-width outlined fields centred at 640 px max width: Dark mode switch, Operator
+  name, Station API key, Backend address.
+- Each field has its own `Save` button below the input, aligned right and 56 dp tall
+  (`gloveButtonStyle`) so labels and values are never squeezed on phone.
+- A note says `Settings are saved on this device only.`
+
+---
+
 ## 3. Accessibility Checks
 
-`frontend/test/accessibility_test.dart` pumps each tab (Dashboard, Inspect with a spot-check result, History with PASS/REVIEW/FAIL rows, More) at 390x844 and 1400x1000 in light and dark themes, and asserts `androidTapTargetGuideline` (>= 48 dp) and `textContrastGuideline` (WCAG AA). `frontend/test/ui_feedback_test.dart` covers onboarding, the verdict mix and Pareto interaction, the defect and inspection detail views on both viewports, the History empty/offline states the live run-state chip, the REVIEW resolve flow, live verdict and alert, and the Verdict Thresholds screen (which also has its own tap-target and contrast checks on both viewports). `frontend/test/design_audit_test.dart` covers the guided Spot-Check empty state, pinned Finish control, Live Line error card, model Retry action and phone History mode label on both viewports. The Live Detection screen is also checked against the tap-target and contrast rules in both themes and viewports.
+`frontend/test/accessibility_test.dart` pumps each tab (Dashboard, Inspect with a spot-check result, History with PASS/REVIEW/FAIL rows, More) at 390x844 and 1400x1000 in light and dark themes, and asserts `androidTapTargetGuideline` (>= 48 dp) and `textContrastGuideline` (WCAG AA). `frontend/test/ui_feedback_test.dart` covers onboarding, the verdict mix and Pareto interaction, the defect and inspection detail views on both viewports, the History empty/offline states the live run-state chip, the REVIEW resolve flow, live verdict and alert, and the Verdict Thresholds screen (which also has its own tap-target and contrast checks on both viewports). `frontend/test/design_audit_test.dart` covers the guided Spot-Check empty state, pinned Finish control, Live Line error card, model Retry action, Settings field width and Save target size, and phone History mode label on both viewports. The Live Detection screen is also checked against the tap-target and contrast rules in both themes and viewports.
