@@ -61,6 +61,8 @@ def accuracy_table(
     manifest: Path | None,
     group_regex: str | None,
     conf: float,
+    frame_size: tuple[int, int] | None = (1024, 768),
+    imgsz: int | None = None,
 ) -> None:
     from scripts.evaluate_per_tile import ImageResult, evaluate, fmt, model_predictions
     from scripts.yolo_dataset import (
@@ -74,11 +76,15 @@ def accuracy_table(
     classes = default_classes()
     samples = discover(dataset, None if split == "all" else split)
     rows = load_manifest(manifest)
-    emit(f"\nAccuracy on {dataset} split '{split}' ({len(samples)} images, conf {conf})\n")
+    size = "native" if frame_size is None else f"{frame_size[0]}x{frame_size[1]}"
+    emit(
+        f"\nAccuracy on {dataset} split '{split}' ({len(samples)} images, conf {conf}, "
+        f"frame {size}, imgsz {imgsz or 'model default'})\n"
+    )
     emit("| Model | mAP50 | Tile recall | False reject rate | Threshold for target recall |")
     emit("|---|---:|---:|---:|---:|")
     for model_path in models:
-        preds = model_predictions(model_path, [s.image for s in samples], resize=True)
+        preds = model_predictions(model_path, [s.image for s in samples], frame_size, imgsz)
         results = [
             ImageResult(
                 s.image.name,
@@ -104,13 +110,28 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--group-regex")
     parser.add_argument("--conf", type=float, default=0.25)
+    parser.add_argument(
+        "--frame-size", default="1024x768", help="resize before inference, WxH or none"
+    )
+    parser.add_argument("--imgsz", type=int, help="YOLO inference size, e.g. 640 or 1024")
     args = parser.parse_args(argv)
 
     models = sorted(args.models_dir.glob("*.pt")) + sorted(args.models_dir.glob("*.onnx"))
     classes = load_classes(args.models_dir / "classes.txt")
     speed_table(models, classes)
     if args.dataset:
-        accuracy_table(models, args.dataset, args.split, args.manifest, args.group_regex, args.conf)
+        from scripts.evaluate_per_tile import parse_size
+
+        accuracy_table(
+            models,
+            args.dataset,
+            args.split,
+            args.manifest,
+            args.group_regex,
+            args.conf,
+            parse_size(args.frame_size),
+            args.imgsz,
+        )
 
 
 if __name__ == "__main__":

@@ -137,3 +137,32 @@ def test_cli_fail_under_exits_1(tmp_path):
     preds.mkdir()
     assert ept.main([str(data), "--predictions", str(preds), "--fail-under"]) == 1
     assert ept.main([str(data), "--predictions", str(preds)]) == 0
+
+
+def test_parse_size_and_prepare_frame():
+    import argparse
+
+    assert ept.parse_size("2048x1536") == (2048, 1536)
+    assert ept.parse_size("none") is None and ept.parse_size("") is None
+    for bad in ("1024", "0x768", "axb"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            ept.parse_size(bad)
+    frame = np.zeros((1080, 1920, 3), np.uint8)
+    assert ept.prepare_frame(frame, (1024, 768)).shape == (768, 1024, 3)
+    assert ept.prepare_frame(frame, None) is frame
+
+
+def test_cli_passes_frame_size_and_imgsz_to_the_model(tmp_path, monkeypatch):
+    data = tmp_path / "data"
+    _write(data, "test", "a", "")
+    seen = {}
+
+    def fake_predictions(model_path, images, frame_size, imgsz):
+        seen.update(frame_size=frame_size, imgsz=imgsz)
+        return {p: [] for p in images}
+
+    monkeypatch.setattr(ept, "model_predictions", fake_predictions)
+    ept.main([str(data), "--model", "best.pt", "--frame-size", "2048x1536", "--imgsz", "1024"])
+    assert seen == {"frame_size": (2048, 1536), "imgsz": 1024}
+    ept.main([str(data), "--model", "best.pt", "--no-resize"])
+    assert seen == {"frame_size": None, "imgsz": None}

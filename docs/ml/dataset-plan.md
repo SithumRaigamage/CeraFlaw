@@ -4,7 +4,7 @@ How CeraFlaw gets from today's models (mAP50 0.46 to 0.67, recall 0.45 to 0.58, 
 unrecorded) to a model that meets the release gate below. Owner: ML engineer. Related
 stories: CF-1401 to CF-1411 and CF-1502, CF-1503 in the
 [2.0 backlog](../product/backlog-v2.md). Decision record:
-[ADR 0011](../architecture/adr/0011-per-tile-model-gate.md).
+[ADR 0011](../architecture/adr/0011-per-tile-model-gate.md) (accepted 2026-12-19).
 
 ## 1. Release gate
 
@@ -33,8 +33,8 @@ tiles, 0.970 only reaches 0.915.
   setups are missing. Each model was scored on its own validation split.
 - Resolution. The station resizes frames to 1024x768 and YOLO letterboxes to 640, so a
   600 mm tile spans about 600 px: roughly **1 mm per pixel**. Hairline cracks
-  (0.1 to 0.5 mm wide) are below one pixel and survive only as faint contrast. See
-  section 7.
+  (0.1 to 0.5 mm wide) are below one pixel and survive only as faint contrast. Decided:
+  train and evaluate at 1024 px (section 7).
 - Glossy glazes reflect the light bars, and glare hides or imitates defects.
 
 ## 3. What to collect
@@ -160,11 +160,12 @@ python scripts/dataset_tools.py augment /data/ds/images/train /data/ds/labels/tr
     --ops glare,blur,rotate,flip,brightness,copypaste --seed 7
 
 # 4. Per-tile gate on the frozen split (or --predictions for saved YOLO txt output).
+#    --imgsz is the YOLO inference size, --frame-size the station resize (default 1024x768).
 python scripts/evaluate_per_tile.py /data/ceraflaw-ds-v2 --split test --model runs/detect/train/weights/best.pt \
-    --manifest /data/ceraflaw-ds-v2/manifest.csv --conf 0.25 --json eval.json --fail-under
+    --imgsz 1024 --manifest /data/ceraflaw-ds-v2/manifest.csv --conf 0.25 --json eval.json --fail-under
 
 # 5. Compare every model in backend/models on the same split.
-python scripts/benchmark_models.py --dataset /data/ceraflaw-ds-v2 --split test --manifest /data/ceraflaw-ds-v2/manifest.csv
+python scripts/benchmark_models.py --dataset /data/ceraflaw-ds-v2 --split test --manifest /data/ceraflaw-ds-v2/manifest.csv --imgsz 1024
 ```
 
 Augmentation notes:
@@ -185,10 +186,13 @@ Augmentation notes:
 
 1. **Baseline.** Score all five current weights on the new test split with
    `benchmark_models.py --dataset`. This finally gives comparable numbers.
-2. **Resolution.** Train at `imgsz=1024` (or tile each frame 2x2 at 640) and compare
-   crack recall with 640. If it wins, the station must feed the model more than 1024x768
-   (a camera of at least 5 MP and a change to the backend resize). That is a product
-   decision, raised as an open question.
+2. **Resolution (decided 2026-12-19).** Train every candidate at `imgsz=1024` and keep a
+   640 run of the same model as the control. Score both with
+   `evaluate_per_tile.py --imgsz 1024` and `--imgsz 640` at the station's current
+   `--frame-size 1024x768`. If 1024 wins on line/crack per-tile recall, the station gets a
+   higher-resolution feed (a camera of at least 5 MP and a configurable inference frame
+   size in the backend, backlog CF-1610); score that with a larger `--frame-size` such as
+   `2448x2048`. If 1024 does not win, CF-1610 is closed with the comparison.
 3. **Model family.** YOLO11s and YOLO26s (CF-1504), 150 to 300 epochs with early
    stopping, starting from COCO weights. Keep the n size for phones if it is within 0.03
    mAP50 of s.
@@ -207,12 +211,10 @@ Augmentation notes:
 |---|---|---|
 | 0. Gate set | Labelling guide signed off by QC, frozen test split (≥ 150 defective tiles per class, ≥ 300 clean), double-labelled | `validate` has no errors; labeller agreement on target |
 | 1. Bulk collection | Defect library re-shoots, line capture, phone captures to the section 3 volumes | `balance --strict` passes |
-| 2. Train and iterate | Candidates at 640 and 1024, YOLO11 and YOLO26 | `evaluate_per_tile.py --fail-under` passes on test |
+| 2. Train and iterate | Candidates at 1024 (640 as control), YOLO11 and YOLO26 | `evaluate_per_tile.py --fail-under` passes on test |
 | 3. Ship | Model card row, threshold, Core ML and LiteRT exports | [On-device export](on-device-export.md) parity check passes |
 
 ## Open questions
 
 - Which tile sizes, glazes and lines are in scope for the first plant?
-- Can the station camera be upgraded (or the backend feed more than 1024x768) if 1024 px
-  training wins on cracks?
 - Who signs off the labelling guide on the QC side?

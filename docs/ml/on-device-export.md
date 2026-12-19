@@ -14,8 +14,9 @@ export with.
 
 - Export only a model that passed the gate in the [dataset plan](dataset-plan.md), and
   export from that exact `best.pt`.
-- Use the same `imgsz` the model was trained at (640, or 1024 if section 7 of the plan
-  moved to it). Phones letterbox the photo to that size.
+- Use the same `imgsz` the model was trained at. The plan trains at 1024, so replace
+  `imgsz=640` below with `imgsz=1024` for those models. Phones letterbox the photo to that
+  size; check speed on a mid-range phone, and keep a 640 export if 1024 is too slow.
 - Class order must match `backend/models/classes.txt`
   (`edge-chipping`, `surface-defect`, `line/crack`). Ultralytics writes the class names
   into the exported metadata. Check them after export.

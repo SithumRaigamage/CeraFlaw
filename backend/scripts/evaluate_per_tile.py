@@ -266,23 +266,57 @@ def evaluate(
     )
 
 
-def model_predictions(model_path: Path, images: list[Path], resize: bool) -> dict[Path, list[Box]]:
-    """Run the model the way production does: resize to 1024x768, then YOLO letterboxes."""
-    from ceraflaw.detector import yolo_predictor
+def parse_size(text: str | None) -> tuple[int, int] | None:
+    """``"1024x768"`` -> (1024, 768); ``"none"`` or empty -> None (keep the native size)."""
+    if not text or text.lower() == "none":
+        return None
+    try:
+        w, h = (int(v) for v in text.lower().split("x"))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            f"size must look like 1024x768 or none, not {text!r}"
+        ) from exc
+    if w <= 0 or h <= 0:
+        raise argparse.ArgumentTypeError(f"size must be positive, not {text!r}")
+    return (w, h)
 
-    predict = yolo_predictor(model_path, confidence=0.001)
+
+def prepare_frame(frame, frame_size: tuple[int, int] | None):
+    """Resize like the station does before inference (None keeps the native size, as phones do)."""
+    return frame if frame_size is None else cv2.resize(frame, frame_size)
+
+
+def model_predictions(
+    model_path: Path,
+    images: list[Path],
+    frame_size: tuple[int, int] | None = PRODUCTION_FRAME,
+    imgsz: int | None = None,
+) -> dict[Path, list[Box]]:
+    """Run the model on each image.
+
+    ``frame_size`` is the resize applied before inference (the station uses 1024x768) and
+    ``imgsz`` the size YOLO letterboxes to (None = the size the model was trained at). Compare a
+    640 and a 1024 model with ``--imgsz 640`` / ``--imgsz 1024`` and, for a higher-resolution
+    station feed, a larger ``--frame-size``.
+    """
+    from ultralytics import YOLO  # lazy: heavy, and not needed in tests
+
+    model = YOLO(str(model_path))
+    kwargs = {"conf": 0.001, "verbose": False}
+    if imgsz:
+        kwargs["imgsz"] = imgsz
     out = {}
     for path in images:
         frame = cv2.imread(str(path))
         if frame is None:
             log.warning("skipping unreadable %s", path)
             continue
-        if resize:
-            frame = cv2.resize(frame, PRODUCTION_FRAME)
+        frame = prepare_frame(frame, frame_size)
         h, w = frame.shape[:2]
+        rows = model.predict(frame, **kwargs)[0].boxes.data.cpu().tolist()
         out[path] = [
-            Box.from_xyxy(int(c), x1 / w, y1 / h, x2 / w, y2 / h, float(s))
-            for x1, y1, x2, y2, s, c in predict(frame)
+            Box.from_xyxy(int(c), x1 / w, y1 / h, x2 / w, y2 / h, float(sc))
+            for x1, y1, x2, y2, sc, c in rows
         ]
     return out
 
@@ -371,7 +405,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--iou", type=float, default=0.5)
     parser.add_argument(
-        "--no-resize", action="store_true", help="skip the production 1024x768 resize"
+        "--frame-size",
+        type=parse_size,
+        default=PRODUCTION_FRAME,
+        help="resize before inference, WxH or none (default 1024x768, as the station does)",
+    )
+    parser.add_argument(
+        "--no-resize", action="store_true", help="same as --frame-size none (phones)"
+    )
+    parser.add_argument(
+        "--imgsz",
+        type=int,
+        help="YOLO inference size, e.g. 640 or 1024 (default: the model's training size)",
     )
     parser.add_argument("--target-map50", type=float, default=TARGET_MAP50)
     parser.add_argument("--target-tile-recall", type=float, default=TARGET_TILE_RECALL)
@@ -389,7 +434,8 @@ def main(argv: list[str] | None = None) -> int:
         log.warning("%d images have no label file and are scored as clean tiles", len(unlabelled))
     images = [s.image for s in samples]
     if args.model:
-        preds = model_predictions(args.model, images, resize=not args.no_resize)
+        frame_size = None if args.no_resize else args.frame_size
+        preds = model_predictions(args.model, images, frame_size, args.imgsz)
     else:
         preds = saved_predictions(args.predictions, images, len(classes))
 

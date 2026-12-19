@@ -16,7 +16,10 @@ All notable changes to CeraFlaw are recorded here. The format follows
   `benchmark_models.py --dataset` scores every model on one shared split.
 - ML docs: a dataset collection and labelling plan to reach mAP50 0.80 and per-tile
   recall 0.95, an on-device export guide for Core ML and LiteRT, and ADR 0011 for the
-  per-tile release gate.
+  per-tile release gate (accepted). Models are now trained and evaluated at 1024 px,
+  with 640 as the control; `evaluate_per_tile.py` and `benchmark_models.py` take
+  `--imgsz` and `--frame-size`. Backlog story CF-1610 covers a higher-resolution
+  station feed if 1024 px wins.
 
 ## [1.0.0]
 

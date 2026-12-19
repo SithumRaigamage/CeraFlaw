@@ -1,6 +1,6 @@
 # 0011. Per-tile recall on a frozen, tile-grouped test split gates model releases
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-19
 
 ## Context
@@ -20,6 +20,9 @@ same tile into train and test and make every metric look better than it is.
   lower bound of the 95% Wilson interval of overall per-tile recall at least 0.92.
 - The confidence threshold is chosen on val as the highest value that keeps per-tile
   recall at 0.95, then confirmed once on test.
+- Candidates are trained and evaluated at `imgsz=1024`, with a 640 run as the control,
+  because hairline cracks are thinner than a pixel at 640. If 1024 wins on line/crack,
+  the station moves to a higher-resolution feed (backlog CF-1610).
 - `backend/scripts/evaluate_per_tile.py` is the reference implementation, and
   `dataset_tools.py validate` fails on tile or image leakage across splits.
 
@@ -31,5 +34,7 @@ Models become comparable, and the gate matches the operator's view: a missed til
 false PASS. The test set must be large (at least 150 defective tiles per class) and
 fully double-labelled, which costs labelling time before any training. Favouring recall
 raises false rejects, so the clean-tile false reject rate is tracked as a guardrail.
+Training at 1024 px costs about 2.5x the compute of 640, and inference is slower on CPU
+and phones; the benchmark must show the speed budget still holds.
 Exported phone models must pass the same check (see
 [on-device export](../../ml/on-device-export.md)).
