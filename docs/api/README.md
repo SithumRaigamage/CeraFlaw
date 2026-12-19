@@ -25,6 +25,11 @@ keep the default `CERAFLAW_HOST=127.0.0.1` unless the network is trusted.
 | GET | `/api/settings/thresholds` | 200 Thresholds | |
 | PUT | `/api/settings/thresholds` | 200 Thresholds (partial update, saved across restarts) | 400 invalid value, 409 run in progress |
 | DELETE | `/api/settings/thresholds` | 200 Thresholds reset to `CERAFLAW_*` values | 409 run in progress |
+| GET | `/api/settings/alerts` | 200 AlertRules | |
+| PUT | `/api/settings/alerts` | 200 AlertRules (partial update, saved across restarts) | 400 invalid value |
+| DELETE | `/api/settings/alerts` | 200 AlertRules reset to `CERAFLAW_*` values | |
+| GET | `/api/alerts` | 200 `{"alerts": [...], "unacknowledged_count": N}`; query `acknowledged`, `resolved`, `batch_id`, `rule`, `severity`, `limit`, `offset` | 400 invalid filter |
+| POST | `/api/alerts/{id}/acknowledge` | 200 acknowledged Alert (needs `acknowledged_by`, optional `comment`) | 400, 404, 409 already acknowledged |
 | GET | `/api/history` | 200 list of Inspection; query `verdict`, `status`, `batch_id` (normalised), `shift`, `shift_date`, `date_from`, `date_to`, `include_demo`, `include_deleted`, `limit` (1-1000, default 500), `offset` | 400 invalid filter |
 | GET | `/api/inspections/{id}` | 200 Inspection | 404 |
 | DELETE | `/api/inspections/{id}` | 200 Inspection soft deleted (needs `reason`, `deleted_by`), restorable for 30 days | 400, 404, 409 already deleted |
@@ -117,6 +122,19 @@ rule version: `2026.12-2`.
   "crack_always_fails": false,
   "run_fail_defects": 5,
   "rule_version": "2026.12-2",
+  "customised": false
+}
+```
+
+**AlertRules**
+
+```json
+{
+  "enabled": true,
+  "batch_fail_rate_pct": 20.0,
+  "batch_min_records": 5,
+  "line_defect_limit": 5,
+  "crack_alert": true,
   "customised": false
 }
 ```

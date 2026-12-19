@@ -96,6 +96,8 @@ All notable changes to CeraFlaw are recorded here. The format follows
   code review, Playwright and FiftyOne.
 
 ### Changed
+- The iOS app can reach a backend on the local network (local-network permission text
+  and an HTTP exception for local hosts only).
 - Splash screens and branded screens (CF-1711): Android (11 and older plus the 12+
   system splash), iOS and Web show the mark on brand navy at launch, and a matching
   in-app launch screen covers desktop and the hand-over. The Dashboard hero is now a

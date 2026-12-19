@@ -19,6 +19,7 @@ tags:
   - name: spot-check
   - name: models
   - name: settings
+  - name: alerts
   - name: history
   - name: batches
   - name: handoff
@@ -292,6 +293,104 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Thresholds" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/settings/alerts:
+    get:
+      tags: [settings]
+      summary: Current alert threshold rules
+      operationId: getAlertRules
+      responses:
+        "200":
+          description: Alert rules in use.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertRules" }
+    put:
+      tags: [settings]
+      summary: Change alert threshold rules
+      description: Partial update; saved in the database and kept across restarts.
+      operationId: updateAlertRules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                enabled: { type: boolean }
+                batch_fail_rate_pct: { type: number, exclusiveMinimum: 0, maximum: 100 }
+                batch_min_records: { type: integer, minimum: 1 }
+                line_defect_limit: { type: integer, minimum: 1 }
+                crack_alert: { type: boolean }
+      responses:
+        "200":
+          description: Alert rules now in use.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertRules" }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [settings]
+      summary: Reset alert rules to CERAFLAW_* environment values
+      operationId: resetAlertRules
+      responses:
+        "200":
+          description: Alert rules now in use.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertRules" }
+  /api/alerts:
+    get:
+      tags: [alerts]
+      summary: List alerts in the inbox
+      operationId: listAlerts
+      parameters:
+        - { name: acknowledged, in: query, schema: { type: boolean } }
+        - { name: resolved, in: query, schema: { type: boolean } }
+        - { name: batch_id, in: query, schema: { type: string } }
+        - { name: rule, in: query, schema: { type: string, enum: [batch_fail_rate, line_defect_limit, crack_detected] } }
+        - { name: severity, in: query, schema: { type: string, enum: [warning, critical] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: Alerts list and unacknowledged count.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  alerts:
+                    type: array
+                    items: { $ref: "#/components/schemas/Alert" }
+                  unacknowledged_count: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/alerts/{id}/acknowledge:
+    post:
+      tags: [alerts]
+      summary: Acknowledge an alert
+      operationId: acknowledgeAlert
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [acknowledged_by]
+              properties:
+                acknowledged_by: { type: string, minLength: 1, maxLength: 100 }
+                comment: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: Acknowledged alert.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Alert" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
   /api/analytics/summary:
     get:
@@ -909,6 +1008,30 @@ components:
         batch_id: { type: [string, "null"] }
         inspection_id: { type: [integer, "null"] }
         carry_over: { type: integer, enum: [0, 1] }
+    AlertRules:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        batch_fail_rate_pct: { type: number }
+        batch_min_records: { type: integer }
+        line_defect_limit: { type: integer }
+        crack_alert: { type: boolean }
+        customised: { type: boolean }
+    Alert:
+      type: object
+      properties:
+        id: { type: integer }
+        rule: { type: string, enum: [batch_fail_rate, line_defect_limit, crack_detected] }
+        severity: { type: string, enum: [warning, critical] }
+        message: { type: string }
+        batch_id: { type: [string, "null"] }
+        inspection_id: { type: [integer, "null"] }
+        station: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        acknowledged_at: { type: [string, "null"], format: date-time }
+        acknowledged_by: { type: [string, "null"] }
+        ack_comment: { type: [string, "null"] }
+        resolved_at: { type: [string, "null"], format: date-time }
     Handoff:
       type: object
       properties:

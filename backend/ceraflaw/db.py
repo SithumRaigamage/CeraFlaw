@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from .alerts import AlertRules
 from .batches import normalize_batch_id
 from .verdict import COUNT_KEYS, FAIL, INCOMPLETE, PASS, REVIEW, Thresholds, line_run_verdict
 
@@ -69,6 +70,20 @@ CREATE TABLE IF NOT EXISTS review_events (
     reason        TEXT,
     actor         TEXT,
     created_at    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS alerts (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    rule            TEXT NOT NULL,
+    severity        TEXT NOT NULL,
+    message         TEXT NOT NULL,
+    batch_id        TEXT,
+    inspection_id   INTEGER,
+    station         TEXT,
+    created_at      TEXT NOT NULL,
+    acknowledged_at TEXT,
+    acknowledged_by TEXT,
+    ack_comment     TEXT,
+    resolved_at     TEXT
 );
 """
 
@@ -231,6 +246,10 @@ class Database:
             self._conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_inspections_deleted ON inspections(deleted_at)"
             )
+            self._conn.execute("CREATE INDEX IF NOT EXISTS idx_alerts_batch ON alerts(batch_id)")
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_alerts_open ON alerts(resolved_at, acknowledged_at)"
+            )
 
     def _recover_running(self) -> int:
         """Runs still marked running were cut off by a restart or crash (rule V12)."""
@@ -375,11 +394,13 @@ class Database:
             raise ValueError("verdict must be PASS or FAIL")
         with self._lock, self._conn:
             row = self._conn.execute(
-                "SELECT ai_verdict, final_verdict FROM inspections WHERE id = ?",
+                "SELECT ai_verdict, final_verdict, deleted_at FROM inspections WHERE id = ?",
                 (inspection_id,),
             ).fetchone()
             if row is None:
                 raise LookupError(f"Inspection {inspection_id} not found")
+            if row["deleted_at"] is not None:
+                raise ValueError("Cannot resolve a deleted inspection")
             if row["ai_verdict"] != REVIEW or row["final_verdict"] != REVIEW:
                 raise ValueError("Only open REVIEW results can be resolved")
             self._conn.execute(
@@ -396,10 +417,13 @@ class Database:
         """Reopen a resolved REVIEW (rule V21). Nothing is deleted; the event is logged."""
         with self._lock, self._conn:
             row = self._conn.execute(
-                "SELECT ai_verdict, resolved_by FROM inspections WHERE id = ?", (inspection_id,)
+                "SELECT ai_verdict, resolved_by, deleted_at FROM inspections WHERE id = ?",
+                (inspection_id,),
             ).fetchone()
             if row is None:
                 raise LookupError(f"Inspection {inspection_id} not found")
+            if row["deleted_at"] is not None:
+                raise ValueError("Cannot reopen a deleted inspection")
             if row["ai_verdict"] != REVIEW or row["resolved_by"] is None:
                 raise ValueError("Only a resolved REVIEW can be reopened")
             self._conn.execute(
@@ -544,10 +568,12 @@ class Database:
         """Hand a running inspection to a new operator at shift change (rule S1, V24)."""
         with self._lock, self._conn:
             row = self._conn.execute(
-                "SELECT status FROM inspections WHERE id = ?", (inspection_id,)
+                "SELECT status, deleted_at FROM inspections WHERE id = ?", (inspection_id,)
             ).fetchone()
             if row is None:
                 raise LookupError(f"Inspection {inspection_id} not found")
+            if row["deleted_at"] is not None:
+                raise ValueError("Cannot take over a deleted inspection")
             if row["status"] != RUNNING:
                 raise ValueError("Only a running inspection can be taken over")
             self._conn.execute(
@@ -822,6 +848,199 @@ class Database:
     def delete_setting(self, key: str) -> None:
         with self._lock, self._conn:
             self._conn.execute("DELETE FROM settings WHERE key = ?", (key,))
+
+    # ---- alerts (CF-1902, CF-1905) --------------------------------------
+
+    def open_alert(
+        self,
+        rule: str,
+        severity: str,
+        message: str,
+        *,
+        batch_id: str | None = None,
+        inspection_id: int | None = None,
+        station: str | None = None,
+    ) -> dict | None:
+        """Create an alert if no unresolved alert already exists for the same key."""
+        norm_batch = normalize_batch_id(batch_id) if batch_id else None
+        with self._lock, self._conn:
+            if inspection_id is not None and rule != "batch_fail_rate":
+                existing = self._conn.execute(
+                    "SELECT id FROM alerts WHERE rule = ? AND inspection_id = ? AND resolved_at IS NULL",
+                    (rule, inspection_id),
+                ).fetchone()
+            elif norm_batch is not None:
+                existing = self._conn.execute(
+                    "SELECT id FROM alerts WHERE rule = ? AND batch_id = ? AND resolved_at IS NULL",
+                    (rule, norm_batch),
+                ).fetchone()
+            else:
+                existing = None
+            if existing is not None:
+                return None
+            cur = self._conn.execute(
+                """INSERT INTO alerts
+                   (rule, severity, message, batch_id, inspection_id, station, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (rule, severity, message, norm_batch, inspection_id, station, _now()),
+            )
+            row = self._conn.execute(
+                "SELECT * FROM alerts WHERE id = ?", (cur.lastrowid,)
+            ).fetchone()
+            return dict(row)
+
+    def resolve_alerts_for_batch(self, rule: str, batch_id: str) -> int:
+        """Mark open alerts for ``(rule, batch_id)`` as resolved when rate recovers."""
+        norm = normalize_batch_id(batch_id)
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                """UPDATE alerts SET resolved_at = ?
+                   WHERE rule = ? AND batch_id = ? AND resolved_at IS NULL""",
+                (_now(), rule, norm),
+            )
+            return cur.rowcount
+
+    def evaluate_batch_alerts(
+        self, batch_id: str, rules: AlertRules, *, station: str | None = None
+    ) -> list[dict]:
+        """Check batch fail rate against ``rules``; open or resolve alert with hysteresis."""
+        if not rules.enabled or not batch_id:
+            return []
+        norm = normalize_batch_id(batch_id)
+        with self._lock:
+            row = self._conn.execute(
+                f"""SELECT
+                        COALESCE(SUM(final_verdict = 'PASS'), 0) AS pass_n,
+                        COALESCE(SUM(final_verdict = 'FAIL'), 0) AS fail_n
+                    FROM inspections
+                    WHERE normalize_batch(batch_id) = ? AND {_PROD}""",
+                (norm,),
+            ).fetchone()
+        decided = int(row["pass_n"]) + int(row["fail_n"])
+        fail_n = int(row["fail_n"])
+        if decided < rules.batch_min_records:
+            self.resolve_alerts_for_batch("batch_fail_rate", norm)
+            return []
+        fail_rate = (fail_n / decided) * 100.0
+        if fail_rate >= rules.batch_fail_rate_pct:
+            alert = self.open_alert(
+                "batch_fail_rate",
+                "critical",
+                (
+                    f"Batch {norm} fail rate {fail_rate:.1f}% ({fail_n}/{decided}) "
+                    f"reached {rules.batch_fail_rate_pct:.1f}% threshold"
+                ),
+                batch_id=norm,
+                station=station,
+            )
+            return [alert] if alert else []
+        self.resolve_alerts_for_batch("batch_fail_rate", norm)
+        return []
+
+    def evaluate_inspection_alerts(self, inspection_id: int, rules: AlertRules) -> list[dict]:
+        """Evaluate line-defect, crack, and batch-rate alerts for one inspection."""
+        if not rules.enabled:
+            return []
+        row = self.get_inspection(inspection_id)
+        if row is None or row.get("deleted_at") is not None or row.get("is_demo"):
+            return []
+        created: list[dict] = []
+        total_defects = sum(int(row[k] or 0) for k in COUNT_KEYS)
+        if row.get("source_type") == "line" and total_defects >= rules.line_defect_limit:
+            alert = self.open_alert(
+                "line_defect_limit",
+                "critical",
+                (
+                    f"Line run #{inspection_id} ({row['batch_id']}) reached "
+                    f"{total_defects} defects (limit {rules.line_defect_limit})"
+                ),
+                batch_id=row["batch_id"],
+                inspection_id=inspection_id,
+                station=row.get("station"),
+            )
+            if alert:
+                created.append(alert)
+        if rules.crack_alert and int(row.get("line_crack_count") or 0) > 0:
+            alert = self.open_alert(
+                "crack_detected",
+                "warning",
+                f"Line crack detected in inspection #{inspection_id} ({row['batch_id']})",
+                batch_id=row["batch_id"],
+                inspection_id=inspection_id,
+                station=row.get("station"),
+            )
+            if alert:
+                created.append(alert)
+        if row.get("batch_id"):
+            created.extend(
+                self.evaluate_batch_alerts(row["batch_id"], rules, station=row.get("station"))
+            )
+        return created
+
+    def list_alerts(
+        self,
+        *,
+        acknowledged: bool | None = None,
+        resolved: bool | None = None,
+        batch_id: str | None = None,
+        rule: str | None = None,
+        severity: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        where: list[str] = []
+        params: list[Any] = []
+        if acknowledged is True:
+            where.append("acknowledged_at IS NOT NULL")
+        elif acknowledged is False:
+            where.append("acknowledged_at IS NULL")
+        if resolved is True:
+            where.append("resolved_at IS NOT NULL")
+        elif resolved is False:
+            where.append("resolved_at IS NULL")
+        if batch_id:
+            where.append("batch_id = ?")
+            params.append(normalize_batch_id(batch_id))
+        if rule:
+            where.append("rule = ?")
+            params.append(rule)
+        if severity:
+            where.append("severity = ?")
+            params.append(severity)
+        clause = f" WHERE {' AND '.join(where)}" if where else ""
+        with self._lock:
+            rows = self._conn.execute(
+                f"SELECT * FROM alerts{clause} ORDER BY id DESC LIMIT ? OFFSET ?",
+                (*params, limit, offset),
+            ).fetchall()
+            unack = self._conn.execute(
+                "SELECT COUNT(*) AS n FROM alerts WHERE acknowledged_at IS NULL"
+            ).fetchone()
+        return {
+            "alerts": [dict(r) for r in rows],
+            "unacknowledged_count": int(unack["n"]),
+        }
+
+    def acknowledge_alert(
+        self, alert_id: int, acknowledged_by: str, comment: str | None = None
+    ) -> dict:
+        with self._lock, self._conn:
+            row = self._conn.execute(
+                "SELECT acknowledged_at FROM alerts WHERE id = ?", (alert_id,)
+            ).fetchone()
+            if row is None:
+                raise LookupError(f"Alert {alert_id} not found")
+            if row["acknowledged_at"] is not None:
+                raise ValueError("Alert is already acknowledged")
+            self._conn.execute(
+                """UPDATE alerts SET acknowledged_at = ?, acknowledged_by = ?, ack_comment = ?
+                   WHERE id = ?""",
+                (_now(), acknowledged_by, comment, alert_id),
+            )
+            updated = self._conn.execute(
+                "SELECT * FROM alerts WHERE id = ?", (alert_id,)
+            ).fetchone()
+            return dict(updated)
 
     def close(self) -> None:
         self._conn.close()

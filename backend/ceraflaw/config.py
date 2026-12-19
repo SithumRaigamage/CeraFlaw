@@ -47,6 +47,14 @@ class Config:
     crack_always_fails: bool = field(default_factory=lambda: _flag("CRACK_ALWAYS_FAILS"))
     # interim line-run rule: a run FAILs once this many defects are counted
     run_fail_defects: int = field(default_factory=lambda: int(_env("RUN_FAIL_DEFECTS", "5")))
+    # alert rules (CF-1902, CF-1905)
+    alerts_enabled: bool = field(default_factory=lambda: _flag("ALERTS_ENABLED", "1"))
+    batch_fail_rate_pct: float = field(
+        default_factory=lambda: float(_env("BATCH_FAIL_RATE_PCT", "20.0"))
+    )
+    batch_min_records: int = field(default_factory=lambda: int(_env("BATCH_MIN_RECORDS", "5")))
+    line_defect_limit: int = field(default_factory=lambda: int(_env("LINE_DEFECT_LIMIT", "5")))
+    crack_alert: bool = field(default_factory=lambda: _flag("CRACK_ALERT", "1"))
     # largest accepted spot-check upload, in megabytes
     max_upload_mb: int = field(default_factory=lambda: int(_env("MAX_UPLOAD_MB", "20")))
     # traceability (CF-2504, CF-2505, CF-2509, CF-2508)

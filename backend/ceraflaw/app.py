@@ -23,6 +23,7 @@ from PIL import Image, ImageOps
 from werkzeug.exceptions import HTTPException
 
 from . import __version__
+from .alerts import AlertRules
 from .batches import validate_batch_id
 from .config import BACKEND_DIR, Config
 from .db import STATUSES, Database
@@ -60,6 +61,7 @@ MODEL_DESCRIPTIONS: dict[str, str] = {
 
 
 THRESHOLDS_KEY = "thresholds"
+ALERTS_KEY = "alerts"
 MAX_PAGE = 1000
 ZERO_COUNTS = {"edge_chipping_count": 0, "surface_defect_count": 0, "line_crack_count": 0}
 
@@ -99,6 +101,32 @@ def config_thresholds(config: Config) -> Thresholds:
         crack_always_fails=config.crack_always_fails,
         run_fail_defects=config.run_fail_defects,
     ).validate()
+
+
+def config_alert_rules(config: Config) -> AlertRules:
+    return AlertRules(
+        enabled=config.alerts_enabled,
+        batch_fail_rate_pct=config.batch_fail_rate_pct,
+        batch_min_records=config.batch_min_records,
+        line_defect_limit=config.line_defect_limit,
+        crack_alert=config.crack_alert,
+    ).validate()
+
+
+class AlertRuleStore:
+    """Current alert rules, shared by API threads."""
+
+    def __init__(self, value: AlertRules) -> None:
+        self._lock = threading.Lock()
+        self._value = value
+
+    def get(self) -> AlertRules:
+        with self._lock:
+            return self._value
+
+    def set(self, value: AlertRules) -> None:
+        with self._lock:
+            self._value = value
 
 
 class ThresholdStore:
@@ -233,6 +261,14 @@ def create_app(
         except (TypeError, ValueError):
             log.warning("Ignoring invalid saved thresholds %r", saved)
 
+    alert_rules = AlertRuleStore(config_alert_rules(config))
+    saved_alerts = db.get_setting(ALERTS_KEY)
+    if saved_alerts:
+        try:
+            alert_rules.set(alert_rules.get().updated(saved_alerts))
+        except (TypeError, ValueError):
+            log.warning("Ignoring invalid saved alert rules %r", saved_alerts)
+
     owns_worker = worker is None
     active_worker = worker or build_worker(config, thresholds=thresholds)
 
@@ -257,6 +293,7 @@ def create_app(
     # requests on several threads); inference shares one model, which is not
     # thread-safe, so spot-checks are serialised too
     run_lock = threading.RLock()
+    state_lock = threading.Lock()
     predict_lock = threading.Lock()
 
     def error(message: str, status: int):
@@ -314,10 +351,13 @@ def create_app(
         }
 
     def live_verdict() -> str | None:
-        if state["inspection_id"] is None:
+        with state_lock:
+            insp_id = state["inspection_id"]
+            run_th = state["run_thresholds"]
+        if insp_id is None:
             return None
         # V16: a running inspection keeps the thresholds it started with
-        run_th = state["run_thresholds"] or thresholds.get()
+        run_th = run_th or thresholds.get()
         crack_confs = getattr(active_worker, "crack_confidences", [])
         return line_run_verdict(active_worker.counts, run_th, crack_confs)  # type: ignore[arg-type]
 
@@ -330,21 +370,29 @@ def create_app(
         return name
 
     def status_payload() -> dict:
-        verdict = live_verdict()
+        with state_lock:
+            snap = dict(state)
+        insp_id = snap["inspection_id"]
+        run_th = snap["run_thresholds"] or thresholds.get()
+        if insp_id is None:
+            verdict = None
+        else:
+            crack_confs = getattr(active_worker, "crack_confidences", [])
+            verdict = line_run_verdict(active_worker.counts, run_th, crack_confs)  # type: ignore[arg-type]
         return {
             "running": active_worker.running,
-            "inspection_id": state["inspection_id"],
-            "batch_id": state["batch_id"],
-            "tile_size": state["tile_size"],
-            "operator": state["run_operator"],
-            "station": state["run_station"],
-            "shift": state["run_shift"],
+            "inspection_id": insp_id,
+            "batch_id": snap["batch_id"],
+            "tile_size": snap["tile_size"],
+            "operator": snap["run_operator"],
+            "station": snap["run_station"],
+            "shift": snap["run_shift"],
             "counts": active_worker.counts,
             "error": active_worker.error,
-            "active_model": active_model_name(),
+            "active_model": Path(snap["model_path"]).name,  # type: ignore[arg-type]
             "live_verdict": verdict,
             "alert": verdict == FAIL,
-            "run_fail_defects": (state["run_thresholds"] or thresholds.get()).run_fail_defects,  # type: ignore[union-attr]
+            "run_fail_defects": run_th.run_fail_defects,  # type: ignore[union-attr]
         }
 
     def start(
@@ -418,17 +466,18 @@ def create_app(
             )
             if hasattr(active_worker, "on_progress"):
                 active_worker.on_progress = lambda counts: db.checkpoint(inspection_id, counts)
-            state.update(
-                inspection_id=inspection_id,
-                batch_id=clean_batch,
-                tile_size=tile_size,
-                run_thresholds=run_thresholds,
-                run_provenance=run_provenance,
-                run_operator=op,
-                run_station=run_station,
-                run_shift=shift_name,
-                run_shift_date=shift_day,
-            )
+            with state_lock:
+                state.update(
+                    inspection_id=inspection_id,
+                    batch_id=clean_batch,
+                    tile_size=tile_size,
+                    run_thresholds=run_thresholds,
+                    run_provenance=run_provenance,
+                    run_operator=op,
+                    run_station=run_station,
+                    run_shift=shift_name,
+                    run_shift_date=shift_day,
+                )
             return jsonify(status_payload()), 201
 
     def stop():
@@ -443,28 +492,32 @@ def create_app(
             zero_frames = frames is not None and frames == 0
             incomplete = failed or zero_frames  # V12, V17
             if state["inspection_id"] is not None:
+                insp_id = int(state["inspection_id"])  # type: ignore[arg-type]
                 db.finish_inspection(
-                    int(state["inspection_id"]),  # type: ignore[arg-type]
+                    insp_id,
                     counts,
                     verdict,
                     incomplete=incomplete,
                 )
+                if not incomplete:
+                    db.evaluate_inspection_alerts(insp_id, alert_rules.get())
             result = {
                 **status_payload(),
                 "counts": counts,
                 "verdict": INCOMPLETE if incomplete else verdict,
             }
-            state.update(
-                inspection_id=None,
-                batch_id=None,
-                tile_size=None,
-                run_thresholds=None,
-                run_provenance=None,
-                run_operator=None,
-                run_station=None,
-                run_shift=None,
-                run_shift_date=None,
-            )
+            with state_lock:
+                state.update(
+                    inspection_id=None,
+                    batch_id=None,
+                    tile_size=None,
+                    run_thresholds=None,
+                    run_provenance=None,
+                    run_operator=None,
+                    run_station=None,
+                    run_shift=None,
+                    run_shift_date=None,
+                )
             return jsonify(result), 200
 
     # ---- API v1 ---------------------------------------------------------
@@ -504,15 +557,22 @@ def create_app(
     @app.get("/api/detection/stream")
     def api_stream():
         def frames() -> Iterator[bytes]:
-            # send each frame once; an idle loop must not re-send the same JPEG
+            # send each frame once; wait on condition when supported instead of busy-polling
             last_id = -1
+            wait_fn = getattr(active_worker, "wait_for_frame", None)
             while active_worker.running:
-                frame_id = getattr(active_worker, "frame_id", None)
-                jpeg = active_worker.latest_jpeg
-                if jpeg and frame_id != last_id:
-                    last_id = frame_id if frame_id is not None else last_id
-                    yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpeg + b"\r\n"
-                time.sleep(0.03)
+                if wait_fn is not None:
+                    frame_id, jpeg = wait_fn(last_id, timeout=0.5)
+                    if jpeg and frame_id != last_id:
+                        last_id = frame_id
+                        yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpeg + b"\r\n"
+                else:
+                    frame_id = getattr(active_worker, "frame_id", None)
+                    jpeg = active_worker.latest_jpeg
+                    if jpeg and frame_id != last_id:
+                        last_id = frame_id if frame_id is not None else last_id
+                        yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpeg + b"\r\n"
+                    time.sleep(0.03)
 
         return Response(frames(), mimetype="multipart/x-mixed-replace; boundary=frame")
 
@@ -614,6 +674,7 @@ def create_app(
                 db.set_image_path(inspection_id, str(image_path))
             except OSError:
                 log.exception("Could not save evidence image")
+            db.evaluate_inspection_alerts(inspection_id, alert_rules.get())
 
         return jsonify(
             {
@@ -665,7 +726,7 @@ def create_app(
         if not name:
             return error("model is required", 400)
         with run_lock:
-            if active_worker.running:
+            if active_worker.running or state["inspection_id"] is not None:
                 return error("Cannot switch model while detection is running", 409)
             models_dir = Path(state["model_path"]).parent  # type: ignore[arg-type]
             candidate = (models_dir / name).resolve()
@@ -712,6 +773,75 @@ def create_app(
             db.delete_setting(THRESHOLDS_KEY)
             thresholds.set(config_thresholds(config))
         return jsonify(thresholds_payload())
+
+    # ---- alert settings and inbox (CF-1902, CF-1905) ---------------------
+
+    def alerts_settings_payload() -> dict:
+        return {**alert_rules.get().as_dict(), "customised": bool(db.get_setting(ALERTS_KEY))}
+
+    @app.get("/api/settings/alerts")
+    def api_get_alert_settings():
+        return jsonify(alerts_settings_payload())
+
+    @app.put("/api/settings/alerts")
+    def api_put_alert_settings():
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict) or not body:
+            return error("A JSON object with at least one setting is required", 400)
+        body.pop("customised", None)
+        try:
+            updated = alert_rules.get().updated(body)
+        except ValueError as exc:
+            return error(str(exc), 400)
+        alert_rules.set(updated)
+        saved = db.get_setting(ALERTS_KEY) or {}
+        db.set_setting(ALERTS_KEY, {**saved, **body})
+        log.info("Alert rules changed to %s", updated)
+        return jsonify(alerts_settings_payload())
+
+    @app.delete("/api/settings/alerts")
+    def api_reset_alert_settings():
+        db.delete_setting(ALERTS_KEY)
+        alert_rules.set(config_alert_rules(config))
+        return jsonify(alerts_settings_payload())
+
+    @app.get("/api/alerts")
+    def api_list_alerts():
+        ack_raw = request.args.get("acknowledged")
+        res_raw = request.args.get("resolved")
+        try:
+            limit = int_arg("limit", 100, 1, MAX_PAGE)
+            offset = int_arg("offset", 0, 0, 2**31)
+            return jsonify(
+                db.list_alerts(
+                    acknowledged=_flag_value(ack_raw) if ack_raw is not None else None,
+                    resolved=_flag_value(res_raw) if res_raw is not None else None,
+                    batch_id=(request.args.get("batch_id") or "").strip() or None,
+                    rule=(request.args.get("rule") or "").strip() or None,
+                    severity=(request.args.get("severity") or "").strip() or None,
+                    limit=limit,
+                    offset=offset,
+                )
+            )
+        except ValueError as exc:
+            return error(str(exc), 400)
+
+    @app.post("/api/alerts/<int:alert_id>/acknowledge")
+    def api_acknowledge_alert(alert_id: int):
+        body = request.get_json(silent=True) or {}
+        ack_by = str(body.get("acknowledged_by", "")).strip()
+        if not ack_by:
+            return error("acknowledged_by is required", 400)
+        if len(ack_by) > 100:
+            return error("acknowledged_by must be at most 100 characters", 400)
+        comment = str(body.get("comment") or "").strip()[:500] or None
+        try:
+            alert = db.acknowledge_alert(alert_id, ack_by, comment)
+        except LookupError as exc:
+            return error(str(exc), 404)
+        except ValueError as exc:
+            return error(str(exc), 409)
+        return jsonify(alert)
 
     @app.get("/api/analytics/summary")
     def api_analytics_summary():
@@ -812,6 +942,10 @@ def create_app(
             return error(str(exc), 404)
         except ValueError as exc:
             return error(str(exc), 409)
+        if row.get("batch_id") and not row.get("is_demo"):
+            db.evaluate_batch_alerts(
+                row["batch_id"], alert_rules.get(), station=row.get("station")
+            )
         return jsonify(row)
 
     @app.post("/api/inspections/<int:inspection_id>/reopen")
@@ -827,6 +961,10 @@ def create_app(
             return error(str(exc), 404)
         except ValueError as exc:
             return error(str(exc), 409)
+        if row.get("batch_id") and not row.get("is_demo"):
+            db.evaluate_batch_alerts(
+                row["batch_id"], alert_rules.get(), station=row.get("station")
+            )
         return jsonify(row)
 
     @app.delete("/api/inspections/<int:inspection_id>")
@@ -842,6 +980,10 @@ def create_app(
             return error(str(exc), 404)
         except ValueError as exc:
             return error(str(exc), 409)
+        if row.get("batch_id") and not row.get("is_demo"):
+            db.evaluate_batch_alerts(
+                row["batch_id"], alert_rules.get(), station=row.get("station")
+            )
         return jsonify(row)
 
     @app.post("/api/inspections/<int:inspection_id>/restore")
@@ -852,6 +994,10 @@ def create_app(
             return error(str(exc), 404)
         except ValueError as exc:
             return error(str(exc), 409)
+        if row.get("batch_id") and not row.get("is_demo"):
+            db.evaluate_batch_alerts(
+                row["batch_id"], alert_rules.get(), station=row.get("station")
+            )
         return jsonify(row)
 
     @app.post("/api/inspections/<int:inspection_id>/batch")
@@ -1090,10 +1236,13 @@ def create_app(
 
     @app.get("/api/history/export")
     def api_history_export():
+        verdict = request.args.get("verdict") or None
+        if verdict and verdict not in (*VERDICTS, INCOMPLETE):
+            return error("verdict must be PASS, REVIEW, FAIL or INCOMPLETE", 400)
         rows = db.list_inspections(
             limit=2**31 - 1,
             batch_id=(request.args.get("batch_id") or "").strip() or None,
-            verdict=request.args.get("verdict") or None,
+            verdict=verdict,
             include_demo=_bool_arg("include_demo"),
             include_deleted=_bool_arg("include_deleted"),
         )
