@@ -25,6 +25,16 @@ inspections and review production history from a desktop app.
 
 ## Quick start
 
+### One-command demo (recommended)
+
+Starts the Python backend with the built-in sample conveyor video and launches
+the Flutter app:
+
+```bash
+make setup    # first time only: creates .venv and runs flutter pub get
+make demo     # starts backend + macOS app (or ./scripts/dev.sh ios / chrome)
+```
+
 ### 1. Backend
 
 Needs Python 3.11 or later.
@@ -32,30 +42,25 @@ Needs Python 3.11 or later.
 ```bash
 cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python -m ceraflaw
+pip install -r requirements.txt -r requirements-dev.txt
+CERAFLAW_CAMERA=tests/data/sample.mp4 CERAFLAW_HOST=0.0.0.0 python -m ceraflaw
 ```
 
 The API is then at `http://127.0.0.1:5000`. Check it with
 `curl http://127.0.0.1:5000/api/health`.
 
-To try it without a camera, point it at the sample video:
+### 2. Mobile, Desktop & Web app
 
-```bash
-CERAFLAW_CAMERA=tests/data/sample.mp4 python -m ceraflaw
-```
-
-### 2. Desktop app
-
-Needs the Flutter stable SDK.
+Needs the Flutter stable SDK. Supports **iOS, Android, macOS, Windows, Linux, and Web**.
 
 ```bash
 cd frontend
 flutter pub get
-flutter run -d macos        # or windows / linux
+flutter run -d macos        # or ios / android / chrome / windows / linux
 ```
 
-The home screen shows **Backend connected** when the app can reach the API.
+To connect a physical phone on the same Wi-Fi, set the backend URL in **More → Settings**
+to `http://<your-computer-lan-ip>:5000`.
 
 ### Docker (backend only)
 
@@ -89,13 +94,17 @@ The app's backend address is set in **Settings** inside the app.
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/health` | Liveness and version |
-| POST | `/api/detection/start` | Body `{"batch_id": "...", "tile_size": "60x60"}` |
+| GET | `/api/health` | Liveness, version, and active model |
+| POST | `/api/inspect/image` | Instant photo spot-check with verdict, bboxes, and annotated JPEG |
+| POST | `/api/detection/start` | Body `{"batch_id": "...", "tile_size": "60x60", "source": "demo"}` |
 | POST | `/api/detection/stop` | Stops detection and saves the run to history |
-| GET | `/api/detection/status` | Running flag, batch, live counts, last error |
+| GET | `/api/detection/status` | Running flag, batch, live counts, active model, last error |
 | GET | `/api/detection/frame` | Latest annotated frame (JPEG) |
 | GET | `/api/detection/stream` | Live MJPEG stream |
+| GET | `/api/analytics/summary` | KPI summary, pass rate, and defect distribution |
+| GET / POST | `/api/models` / `/api/models/select` | List or hot-swap YOLO weights |
 | GET / DELETE | `/api/history` | List or clear saved inspections |
+| GET | `/api/history/export` | Download production history as CSV |
 
 ## Models
 
@@ -126,3 +135,7 @@ cd frontend && dart format lib test && flutter analyze && flutter test
 
 The end-user manual is at [`frontend/assets/manual.md`](frontend/assets/manual.md),
 and you can also open it from the app.
+
+## License
+
+CeraFlaw is released under the [MIT License](LICENSE).
