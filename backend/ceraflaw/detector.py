@@ -122,3 +122,83 @@ def detect_motion(frame: Any, prev_frame: Any, threshold: int = 30, min_area: fl
     _, binary = cv2.threshold(cv2.absdiff(prev, gray), threshold, 255, cv2.THRESH_BINARY)
     contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     return any(cv2.contourArea(c) > min_area for c in contours)
+
+
+def _defect_type_for_class(class_id: int, class_names: list[str]) -> str | None:
+    if not 0 <= class_id < len(class_names):
+        return None
+    name = class_names[class_id]
+    for key, label in DEFECT_TYPES.items():
+        if label in name:
+            return key
+    return None
+
+
+def inspect_image(
+    frame: np.ndarray,
+    predict: PredictFn,
+    class_names: list[str],
+    frame_size: tuple[int, int] = (1024, 768),
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Run single-image spot-check inspection and return (annotated_frame, report)."""
+    resized = cv2.resize(frame, frame_size)
+    annotated = resized.copy()
+    counts: dict[str, int] = {f"{key}_count": 0 for key in DEFECT_TYPES}
+    detections: list[dict[str, Any]] = []
+
+    for x1, y1, x2, y2, conf, cls in predict(resized):
+        key = _defect_type_for_class(int(cls), class_names)
+        if not key:
+            continue
+        counts[f"{key}_count"] += 1
+        confidence = round(float(conf), 4)
+        severity = (
+            "high"
+            if key == "line_crack" or confidence >= 0.65
+            else ("medium" if confidence >= 0.40 else "low")
+        )
+        detections.append(
+            {
+                "type": key,
+                "label": DEFECT_TYPES[key],
+                "confidence": confidence,
+                "severity": severity,
+                "bbox": [round(float(x1), 1), round(float(y1), 1), round(float(x2), 1), round(float(y2), 1)],
+            }
+        )
+        color = COLOURS[key]
+        p1, p2 = (int(x1), int(y1)), (int(x2), int(y2))
+        cv2.rectangle(annotated, p1, p2, color, 3)
+        label_text = f"{key.replace('_', ' ')} {int(confidence * 100)}%"
+        cv2.rectangle(
+            annotated,
+            (p1[0], max(0, p1[1] - 24)),
+            (min(frame_size[0], p1[0] + len(label_text) * 10 + 10), p1[1]),
+            color,
+            -1,
+        )
+        cv2.putText(
+            annotated,
+            label_text,
+            (p1[0] + 4, max(16, p1[1] - 6)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.55,
+            (255, 255, 255),
+            2,
+            cv2.LINE_AA,
+        )
+
+    total = sum(counts.values())
+    if total == 0:
+        verdict = "PASS"
+    elif counts["line_crack_count"] > 0 or total >= 2 or any(d["confidence"] >= 0.60 for d in detections):
+        verdict = "FAIL"
+    else:
+        verdict = "REVIEW"
+
+    return annotated, {
+        "verdict": verdict,
+        "counts": counts,
+        "total_defects": total,
+        "detections": detections,
+    }

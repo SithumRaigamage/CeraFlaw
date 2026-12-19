@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/ceraflaw_api.dart';
 import '../app_scope.dart';
 import '../models/detection_status.dart';
+import '../theme/app_theme.dart';
 
 class DetectionScreen extends StatefulWidget {
   const DetectionScreen({
@@ -95,91 +96,147 @@ class _DetectionScreenState extends State<DetectionScreen> {
   @override
   Widget build(BuildContext context) {
     final counts = _status?.counts;
+    final videoBox = AspectRatio(
+      aspectRatio: 4 / 3,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          color: Colors.black,
+          alignment: Alignment.center,
+          child: _frame == null
+              ? const Text('Waiting for camera...',
+                  style: TextStyle(color: Colors.white70))
+              : Image.memory(_frame!,
+                  gaplessPlayback: true, fit: BoxFit.contain),
+        ),
+      ),
+    );
+
+    final statsPanel = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Batch ${widget.batchId}',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold)),
+                Text('Tile size: ${widget.tileSize} cm',
+                    style: Theme.of(context).textTheme.bodySmall),
+                const Divider(height: 24),
+                _CountRow('Edge chipping',
+                    counts?.edgeChipping.toString() ?? '0', AppColors.edgeChip),
+                _CountRow(
+                    'Surface defects',
+                    counts?.surfaceDefect.toString() ?? '0',
+                    AppColors.surfaceDefect),
+                _CountRow('Line / crack', counts?.lineCrack.toString() ?? '0',
+                    AppColors.lineCrack),
+                const Divider(height: 24),
+                _CountRow('Total defects', counts?.total.toString() ?? '0',
+                    Theme.of(context).colorScheme.primary,
+                    bold: true),
+                if (_status != null && !_status!.running)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Text('Video source ended — tap Finish to save run.'),
+                  ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(_error!,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _stopping ? null : _stop,
+          icon: const Icon(Icons.stop_circle_outlined),
+          label: Text(_stopping ? 'Finishing...' : 'Finish Inspection'),
+        ),
+      ],
+    );
+
     return PopScope(
       canPop: false,
       child: Scaffold(
         appBar: AppBar(
-            title: const Text('Detecting'), automaticallyImplyLeading: false),
-        body: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 3,
-                child: AspectRatio(
-                  aspectRatio: 4 / 3,
-                  child: Container(
-                    color: Colors.black,
-                    alignment: Alignment.center,
-                    child: _frame == null
-                        ? const Text('Waiting for camera...',
-                            style: TextStyle(color: Colors.white70))
-                        : Image.memory(_frame!,
-                            gaplessPlayback: true, fit: BoxFit.contain),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 24),
-              SizedBox(
-                width: 280,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+          title: const Text('Live Line Inspection'),
+          automaticallyImplyLeading: false,
+        ),
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= 760) {
+              return Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Details About the Tile',
-                        style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 12),
-                    _Row('Batch ID', widget.batchId),
-                    _Row('Tile size', '${widget.tileSize} cm'),
-                    const Divider(height: 32),
-                    _Row('Edge chipping',
-                        counts?.edgeChipping.toString() ?? 'N/A'),
-                    _Row('Surface defects',
-                        counts?.surfaceDefect.toString() ?? 'N/A'),
-                    _Row('Line / crack', counts?.lineCrack.toString() ?? 'N/A'),
-                    const Divider(height: 32),
-                    _Row('Total', counts?.total.toString() ?? 'N/A'),
-                    if (_status != null && !_status!.running)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 12),
-                        child: Text('Video source ended.'),
-                      ),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(_error!,
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.error)),
-                      ),
-                    const Spacer(),
-                    FilledButton.icon(
-                      onPressed: _stopping ? null : _stop,
-                      icon: const Icon(Icons.stop),
-                      label: const Text('Finish and save'),
-                    ),
+                    Expanded(flex: 3, child: videoBox),
+                    const SizedBox(width: 20),
+                    SizedBox(
+                        width: 320,
+                        child: SingleChildScrollView(child: statsPanel)),
                   ],
                 ),
-              ),
-            ],
-          ),
+              );
+            }
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                videoBox,
+                const SizedBox(height: 16),
+                statsPanel,
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-class _Row extends StatelessWidget {
-  const _Row(this.label, this.value);
+class _CountRow extends StatelessWidget {
+  const _CountRow(this.label, this.value, this.color, {this.bold = false});
 
   final String label;
   final String value;
+  final Color color;
+  final bool bold;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(children: [
-          Expanded(child: Text(label)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(label,
+                style: TextStyle(
+                    fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
+          ),
+          Text(value,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold)),
+        ],
+      ),
+    );
+  }
 }
