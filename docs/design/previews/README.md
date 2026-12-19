@@ -26,6 +26,7 @@ the previews before a design review.
 
 | Screen | Light | Dark |
 | --- | --- | --- |
+| Launch screen | ![Launch phone](launch_phone.png) | |
 | Dashboard | ![Dashboard phone](dashboard_phone.png) | ![Dashboard dark phone](dashboard_dark_phone.png) |
 | Photo Spot-Check, empty | ![Inspect empty phone](inspect_empty_phone.png) | |
 | Photo Spot-Check, result | ![Inspect result phone](inspect_result_phone.png) | |
@@ -44,6 +45,7 @@ the previews before a design review.
 
 | Screen | Light | Dark |
 | --- | --- | --- |
+| Launch screen | ![Launch desktop](launch_desktop.png) | |
 | Dashboard | ![Dashboard desktop](dashboard_desktop.png) | ![Dashboard dark desktop](dashboard_dark_desktop.png) |
 | Photo Spot-Check, empty | ![Inspect empty desktop](inspect_empty_desktop.png) | |
 | Photo Spot-Check, result | ![Inspect result desktop](inspect_result_desktop.png) | |

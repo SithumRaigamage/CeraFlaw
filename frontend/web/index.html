@@ -18,19 +18,32 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="AI visual inspection for ceramic tiles.">
 
   <!-- iOS meta tags & icons -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="ceraflaw">
+  <meta name="apple-mobile-web-app-title" content="CeraFlaw">
+  <meta name="theme-color" content="#24466E">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>ceraflaw</title>
+  <title>CeraFlaw</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    /* CeraFlaw launch screen until Flutter paints its first frame. */
+    html, body { margin: 0; height: 100%; background: #1C3657; }
+    #splash {
+      position: fixed; inset: 0; display: flex;
+      align-items: center; justify-content: center;
+      transition: opacity 250ms ease-out;
+    }
+    #splash img { width: 160px; height: 160px; }
+    #splash.hidden { opacity: 0; pointer-events: none; }
+  </style>
 
   <script>
     // The value below is injected by flutter build, do not touch.
@@ -40,6 +53,17 @@
   <script src="flutter.js" defer></script>
 </head>
 <body>
+  <div id="splash" aria-label="CeraFlaw is loading" role="img">
+    <img src="splash/ceraflaw_glyph.png" alt="">
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var splash = document.getElementById('splash');
+      if (!splash) return;
+      splash.classList.add('hidden');
+      setTimeout(function () { splash.remove(); }, 300);
+    });
+  </script>
   <script>
     window.addEventListener('load', function(ev) {
       // Download main.dart.js

@@ -6,14 +6,15 @@ Flutter stable (3.47+), Dart SDK >=3.5. Targets macOS, Windows, Linux today; iOS
 
 | Path | What it does |
 |---|---|
-| `lib/main.dart` | Loads `SettingsController`, runs `CeraFlawApp`. |
+| `lib/main.dart` | Shows `LaunchScreen`, loads `SettingsController`, then runs `CeraFlawApp`. |
 | `lib/src/app.dart` | `MaterialApp`, light/dark themes from a seed colour, rebuilds `CeraFlawApi` when the backend URL changes. |
 | `lib/src/app_scope.dart` | `AppScope` InheritedWidget: `api`, `settings`, `notes`. Get services with `AppScope.of(context)`. |
 | `lib/src/api/ceraflaw_api.dart` | Typed REST client; 5 s timeout; throws `ApiException(message, statusCode)` with the backend's `error` text. |
 | `lib/src/models/` | `DetectionStatus`, `DefectCounts`, `Inspection`, `AnalyticsSummary`, `SpotCheckResult`, `Thresholds`, `Note` with `fromJson`. |
 | `lib/src/services/` | `SettingsController` (shared_preferences), `NotesRepository` (JSON in app support dir). |
 | `lib/src/screens/` | One file per screen: app shell, dashboard, inspect hub, detection, history, more, thresholds, notes, settings, manual, batch, handoff, deleted items. |
-| `lib/src/widgets/` | `BackendStatus`, `StateMessage`. |
+| `lib/src/widgets/` | `BackendStatus`, `StateMessage`, `BrandMark` (app mark image), `LaunchScreen` (start-up splash, matches the native splash). |
+| `assets/brand/ceraflaw_mark.png` | In-app mark. Generated with `ceraflaw_glyph.png`, all platform icons and the native splash images by `python3 tool/brand/generate_icons.py` (needs `rsvg-convert`); don't edit icon PNGs by hand. |
 | `assets/manual.md` | In-app user manual (end-user facing; keep it in plain language). |
 
 ## Conventions

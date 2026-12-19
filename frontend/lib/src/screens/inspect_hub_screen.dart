@@ -9,6 +9,7 @@ import '../api/ceraflaw_api.dart';
 import '../app_scope.dart';
 import '../models/spot_check_result.dart';
 import '../theme/app_theme.dart';
+import '../widgets/brand_mark.dart';
 import 'detection_screen.dart';
 
 class InspectHubScreen extends StatefulWidget {
@@ -164,8 +165,38 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildList(context, constraints),
+    );
+  }
+
+  Widget _buildList(BuildContext context, BoxConstraints constraints) {
+    final phone = constraints.maxWidth < AppSizes.wideBreakpoint;
+    final actions = <Widget>[
+      FilledButton.icon(
+        key: const ValueKey('spot-take-photo'),
+        style: gloveButtonStyle(),
+        onPressed: _busy ? null : () => _pickAndInspect(ImageSource.camera),
+        icon: const Icon(Icons.camera_alt_outlined),
+        label: const Text('Take Photo'),
+      ),
+      FilledButton.tonalIcon(
+        style: gloveButtonStyle(),
+        onPressed: _busy ? null : () => _pickAndInspect(ImageSource.gallery),
+        icon: const Icon(Icons.photo_library_outlined),
+        label: const Text('Upload Image'),
+      ),
+      OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(160, AppSizes.gloveTarget),
+        ),
+        onPressed: _busy ? null : _inspectSampleTile,
+        icon: const Icon(Icons.science_outlined),
+        label: const Text('Try Sample Tile'),
+      ),
+    ];
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: AppSizes.readablePadding(constraints.maxWidth),
       children: [
         Card(
           child: Padding(
@@ -218,36 +249,15 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    FilledButton.icon(
-                      style: gloveButtonStyle(),
-                      onPressed: _busy
-                          ? null
-                          : () => _pickAndInspect(ImageSource.camera),
-                      icon: const Icon(Icons.camera_alt_outlined),
-                      label: const Text('Take Photo'),
-                    ),
-                    FilledButton.tonalIcon(
-                      style: gloveButtonStyle(),
-                      onPressed: _busy
-                          ? null
-                          : () => _pickAndInspect(ImageSource.gallery),
-                      icon: const Icon(Icons.photo_library_outlined),
-                      label: const Text('Upload Image'),
-                    ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(160, AppSizes.gloveTarget),
-                      ),
-                      onPressed: _busy ? null : _inspectSampleTile,
-                      icon: const Icon(Icons.science_outlined),
-                      label: const Text('Try Sample Tile'),
-                    ),
-                  ],
-                ),
+                // Phones stack full-width glove buttons in a fixed order of
+                // priority; wide screens keep them on one row.
+                if (phone)
+                  for (final (i, button) in actions.indexed) ...[
+                    if (i > 0) const SizedBox(height: 10),
+                    button,
+                  ]
+                else
+                  Wrap(spacing: 10, runSpacing: 10, children: actions),
               ],
             ),
           ),
@@ -292,9 +302,8 @@ class _SpotCheckTabState extends State<_SpotCheckTab> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.center_focus_strong_outlined,
-                      size: 36, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 12),
+                  const BrandMark(size: 48),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

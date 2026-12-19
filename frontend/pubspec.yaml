@@ -25,6 +25,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/logo.png
+    - assets/brand/ceraflaw_mark.png
+    - assets/brand/ceraflaw_glyph.png
     - assets/marbletile.jpeg
     - assets/manual.md

@@ -96,6 +96,20 @@ All notable changes to CeraFlaw are recorded here. The format follows
   code review, Playwright and FiftyOne.
 
 ### Changed
+- Splash screens and branded screens (CF-1711): Android (11 and older plus the 12+
+  system splash), iOS and Web show the mark on brand navy at launch, and a matching
+  in-app launch screen covers desktop and the hand-over. The Dashboard hero is now a
+  navy brand card that greets the saved operator, with full-width glove buttons on
+  phones and the mark on wide screens. More ends with an About card. Spot-Check stacks
+  its three actions full width on phones, shows the mark in its empty state, and Spot-Check
+  and More stay centred at 880 px on desktop.
+- New app mark and theme (CF-1711): a cracked porcelain tile inside camera
+  viewfinder brackets on steel navy replaces the old wordmark logo and the default Flutter
+  launcher icons on Android, iOS, macOS, Windows and Web. All icons come from one
+  generator (`frontend/tool/brand/generate_icons.py`). The app theme moves to steel navy
+  with warm porcelain / kiln-dark surfaces, flat bordered app bars, 12 px rounded buttons
+  and fields, and filled navigation surfaces. The mark shows in the navigation rail with
+  the wordmark on wide screens and beside the Dashboard title on phones.
 - The dashboard shows PASS, open REVIEW, FAIL and INCOMPLETE separately, with an
   Open Reviews KPI in place of Top Defect, and counts line runs in progress. History's
   Fail filter now shows only FAIL. INCOMPLETE and RUNNING have their own badge style.

@@ -45,17 +45,24 @@ flowchart TD
 
 ### 2.1 Dashboard
 
+`[M]` is the app mark (`BrandMark`, a cracked tile inside viewfinder brackets). Phones show it at 32 dp beside the title; wide screens show it at 44 dp with the `CeraFlaw` wordmark at the top of the navigation rail, so the title bar carries text only.
+
+The hero (`dashboard-hero`, `%` marks its steel-navy gradient field) greets the operator saved on the device (`Welcome back, Nimal`, or `Welcome to CeraFlaw` when none is saved). Its primary action is a white 56 dp button with navy text, the secondary a white-outlined 56 dp button. Phones stack them full width; wide screens put them on one row and show the mark at 112 dp on the right.
+
 **Phone (`< 720 px`)**
 
 ```text
 +-----------------------------------+
-| CeraFlaw QC      [(v) Online] [R] |
+| [M] CeraFlaw QC  [(v) Online] [R] |
 +-----------------------------------+
-| +-------------------------------+ |
-| | AI Ceramic Tile Inspection    | |
-| | [ Photo Spot-Check  ] 56dp    | |
-| | [ Start Line Station] 56dp    | |
-| +-------------------------------+ |
+| +%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%+ |
+| % Welcome back, Nimal           % |
+| % AI Ceramic Tile Inspection    % |
+| % Spot-check a photo or watch   % |
+| % the line live.                % |
+| % [##  Photo Spot-Check   ##]   % |
+| % [   Start Line Station    ]   % |
+| +%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%+ |
 | +-------------------------------+ |
 | | <> Shift handoff           >  | |
 | +-------------------------------+ |
@@ -115,12 +122,13 @@ Legend: `(v)` check icon, `(!)` warning triangle, `(x)` cross icon, `(?)` incomp
 
 ```text
 +--------+------------------------------------------------------+
-| [Logo] | CeraFlaw QC                      [Connected] [Sync]  |
-|        +------------------------------------------------------+
-| [Dash] | +--------------------------------------------------+ |
-| [Insp] | | AI Ceramic Tile Inspection                       | |
-| [Hist] | | [Photo Spot-Check]   [Start Line Station]        | |
-| [More] | +--------------------------------------------------+ |
+|  [M]   | CeraFlaw QC                      [Connected] [Sync]  |
+|CeraFlaw+------------------------------------------------------+
+| [Dash] | +%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%+ |
+| [Insp] | % Welcome back, Nimal                     +------+ % |
+| [Hist] | % AI Ceramic Tile Inspection              | [M]  | % |
+| [More] | % [##Photo Spot-Check##] [Start Line Stn] |112dp | % |
+|        | +%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%+ |
 |        | +--------------------------------------------------+ |
 |        | | <> Shift handoff                                > | |
 |        | +--------------------------------------------------+ |
@@ -153,11 +161,12 @@ Legend: `(v)` check icon, `(!)` warning triangle, `(x)` cross icon, `(?)` incomp
 | +-------------------------------+ |
 | | Operator: [Nimal            ]| |
 | | Batch: [SPOT-01] Size: [60x60]| |
-| | [Take Photo] [Upload]   56dp  | |
-| | [Try Sample Tile]             | |
+| | [######  Take Photo  ######]  | |
+| | [       Upload Image       ]  | |
+| | [     Try Sample Tile      ]  | |
 | +-------------------------------+ |
 | +-------------------------------+ |
-| | (o) Ready for a tile photo    | |
+| | [M] Ready for a tile photo    | |
 | | No result yet. Take a photo,  | |
 | | upload an image, or try the   | |
 | | sample tile. Verdict and      | |
@@ -185,6 +194,12 @@ Legend: `(v)` check icon, `(!)` warning triangle, `(x)` cross icon, `(?)` incomp
 the empty-state card (`spot-empty`) replaces the verdict card. All three Spot-Check
 fields use outlined 56 dp boxes. A missing operator or backend error shows an
 `errorContainer` card with an icon (`spot-error`).
+
+On phones the three actions stack as full-width 56 dp buttons in priority order
+(Take Photo, Upload Image, Try Sample Tile). On wide screens they sit on one row and
+the whole Spot-Check column is centred at 880 px (`AppSizes.readableWidth`) so fields
+and the result image do not stretch across a 1400 px window. The empty-state card
+shows the app mark.
 
 **Defect Detail (tap a detected region)**: bottom sheet on phone, dialog on desktop.
 
@@ -274,7 +289,61 @@ fields use outlined 56 dp boxes. A missing operator or backend error shows an
 
 ---
 
-### 2.5 Settings (More > Settings)
+### 2.5 More (Models & Tools)
+
+```text
++-----------------------------------+
+| Models & Tools                    |
++-----------------------------------+
+| | AI Detection Model         (R)| |
+| | (o) model_n.pt       [Active] | |
+| | ( ) model_s.pt       [ Use  ] | |
+| +-------------------------------+ |
+| | Shift Notes                 > | |
+| | Verdict Thresholds          > | |
+| | Settings                    > | |
+| | Operator Manual             > | |
+| +-------------------------------+ |
+| +%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%+ |
+| % [M] CeraFlaw                  % |
+| %     AI visual inspection for  % |
+| %     ceramic tiles             % |
+| %     Operator: Nimal           % |
+| +%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%+ |
++-----------------------------------+
+```
+
+- Tools come first so phones reach them without scrolling; the About card
+  (`about-card`) closes the list with the 64 dp mark and the operator saved on the device.
+- Desktop centres the column at 880 px (`AppSizes.readableWidth`).
+
+---
+
+### 2.6 Launch screen
+
+```text
++-----------------------------------+
+|                                   |
+|                                   |
+|            [  glyph  ]            |
+|            [ 160 dp  ]            |
+|                                   |
+|             CeraFlaw              |
+|                                   |
++-----------------------------------+
+```
+
+- Solid splash navy `#1C3657` with the mark's glyph (brackets and tile, no icon
+  background) centred at 160 dp. Android (11 and older layer-list, 12+ system splash),
+  iOS (`LaunchScreen.storyboard`) and Web (`index.html`, removed on
+  `flutter-first-frame`) draw this natively.
+- `LaunchScreen` repeats it in Flutter while settings load, with `CeraFlaw` fading in
+  below the glyph, so the hand-over does not jump. It is the only splash on macOS,
+  Windows and Linux.
+
+---
+
+### 2.7 Settings (More > Settings)
 
 - Full-width outlined fields centred at 640 px max width: Dark mode switch, Operator
   name, Station API key, Backend address.

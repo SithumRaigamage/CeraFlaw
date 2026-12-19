@@ -718,13 +718,17 @@ Future<FakeBackend> pumpApp(
   FakeBackend? backend,
   Size size = const Size(1400, 1000),
   bool darkMode = false,
+  Map<String, Object> prefs = const {},
 }) async {
   final fake = backend ?? FakeBackend();
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(CeraFlawApp(
-    settings: await testSettings(darkMode ? {'dark_mode': true} : const {}),
+    settings: await testSettings({
+      ...prefs,
+      if (darkMode) 'dark_mode': true,
+    }),
     httpClient: fake.client,
     notes: tempNotes(),
   ));

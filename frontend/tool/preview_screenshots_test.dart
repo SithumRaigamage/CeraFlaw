@@ -9,6 +9,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ceraflaw/src/app.dart';
+import 'package:ceraflaw/src/widgets/brand_mark.dart';
+import 'package:ceraflaw/src/widgets/launch_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -27,6 +29,22 @@ void main() {
     ('desktop', desktopSize),
   ]) {
     final phone = size == phoneSize;
+
+    testWidgets('launch screen ($label)', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final key = GlobalKey();
+      await tester
+          .pumpWidget(RepaintBoundary(key: key, child: const LaunchScreen()));
+      await tester.runAsync(() => precacheImage(
+            const AssetImage(LaunchScreen.glyphAsset),
+            tester.element(find.byType(LaunchScreen)),
+          ));
+      await tester.pumpAndSettle();
+      await expectLater(
+          find.byKey(key), matchesGoldenFile('$_outDir/launch_$label.png'));
+    });
 
     testWidgets('dashboard ($label)', (tester) async {
       await _capture(tester, 'dashboard_$label', size: size);
@@ -345,6 +363,11 @@ Future<void> _capture(
       notes: tempNotes(),
     ),
   ));
+  // Decode the brand mark before the first frame is captured.
+  await tester.runAsync(() => precacheImage(
+        const AssetImage(BrandMark.asset),
+        tester.element(find.byType(CeraFlawApp)),
+      ));
   await tester.pumpAndSettle();
   if (go != null) await go(tester);
   if (settle) await tester.pumpAndSettle();

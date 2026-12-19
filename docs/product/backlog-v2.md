@@ -956,7 +956,7 @@ A modern, consistent, factory-friendly interface that is easy to learn.
 
 **As a** Plant manager, **I want** a refreshed logo, icon and splash screen, **so that** the product looks finished in app stores.
 
-*Priority:* Could · *Status:* To do
+*Priority:* Could · *Status:* Done (logo, in-app mark, platform icons and splash screens all come from `frontend/tool/brand/generate_icons.py`; desktop uses the in-app `LaunchScreen`)
 
 - Then app icons and splash screens exist for every platform at all required sizes, generated from one source.
 
