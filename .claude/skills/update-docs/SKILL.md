@@ -14,6 +14,7 @@ description: Check which CeraFlaw docs a code change affects and update them so 
    | `backend/ceraflaw/config.py` | `backend/.env.example`, `docs/operations/configuration.md`, README config table |
    | `backend/ceraflaw/db.py` schema | `docs/data/database.md` |
    | `detector.py`, `tracker.py`, models | `docs/ml/model-card.md`, `docs/architecture/overview.md`, ADR 0006 if the approach changed |
+   | Auth, input validation, CORS/host, secrets, uploads | `docs/architecture/security-architecture.md`, `SECURITY.md` |
    | New dependency or version bump | `docs/architecture/tech-stack.md` |
    | New or changed screen, user-visible behaviour | `frontend/assets/manual.md`, `docs/product/user-stories.md` status |
    | Workflows in `.github/workflows/` | `docs/architecture/tech-stack.md` tooling table, `docs/operations/release-process.md` |

@@ -5,7 +5,7 @@ import 'helpers.dart';
 void main() {
   testWidgets('empty history message', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Production History'));
+    await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('No inspections yet'), findsOneWidget);
   });
@@ -21,9 +21,11 @@ void main() {
         'edge_chipping_count': 1,
         'surface_defect_count': 0,
         'line_crack_count': 0,
+        'source_type': 'line',
+        'verdict': 'FAIL',
       });
     await pumpApp(tester, backend: backend);
-    await tester.tap(find.text('Production History'));
+    await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('OLD'), findsOneWidget);
 
@@ -36,7 +38,7 @@ void main() {
 
   testWidgets('shows error when backend is offline', (tester) async {
     await pumpApp(tester, backend: FakeBackend()..online = false);
-    await tester.tap(find.text('Production History'));
+    await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Cannot reach'), findsOneWidget);
   });

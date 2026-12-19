@@ -11,13 +11,18 @@ network is trusted.
 
 | Method | Path | Success | Errors |
 |---|---|---|---|
-| GET | `/api/health` | 200 `{"status": "ok", "version": "1.0.0"}` | |
-| POST | `/api/detection/start` | 201 Status | 400 missing fields, 409 already running, 500 camera or model failed to start |
+| GET | `/api/health` | 200 `{"status": "ok", "version": "1.0.0", "active_model": "model_n.pt"}` | |
+| POST | `/api/inspect/image` | 200 SpotCheckResult (verdict, counts, detections, annotated JPEG) | 400 invalid image, 500 inference error |
+| POST | `/api/detection/start` | 201 Status (optional `"source": "demo"`) | 400 missing fields, 409 already running, 500 camera or model failed to start |
 | POST | `/api/detection/stop` | 200 Status with final counts | 409 not running |
 | GET | `/api/detection/status` | 200 Status | |
 | GET | `/api/detection/frame` | 200 JPEG | 404 no frame yet |
 | GET | `/api/detection/stream` | 200 MJPEG stream | |
+| GET | `/api/analytics/summary` | 200 KPI summary, pass rate, defect distribution | |
+| GET | `/api/models` | 200 list of available `.pt` weights | |
+| POST | `/api/models/select` | 200 `{"active_model": "..."}` | 400 missing model, 404 not found, 409 running |
 | GET | `/api/history` | 200 list of Inspection | |
+| GET | `/api/history/export` | 200 `text/csv` attachment | |
 | DELETE | `/api/history` | 204 | |
 | POST | `/` (form `start=1`) | 200 Status | Deprecated |
 | GET | `/?stop=1` | 200 Status | Deprecated |
