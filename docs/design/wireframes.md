@@ -38,6 +38,7 @@ flowchart TD
 ### 2.1 Dashboard
 
 **Phone (`< 720 px`)**
+
 ```text
 +-----------------------------------+
 | CeraFlaw QC      [(v) Online] [R] |
@@ -79,6 +80,7 @@ flowchart TD
 Legend: `(v)` check icon, `(!)` warning triangle, `(x)` cross icon; `^` triangle, `o` circle, `<>` diamond defect markers; `////` hatched bar segment.
 
 **Phone, first run (no inspections yet)**
+
 ```text
 +-----------------------------------+
 | CeraFlaw QC      [(v) Online] [R] |
@@ -97,6 +99,7 @@ Legend: `(v)` check icon, `(!)` warning triangle, `(x)` cross icon; `^` triangle
 ```
 
 **Desktop (`>= 720 px`)**
+
 ```text
 +--------+------------------------------------------------------+
 | [Logo] | CeraFlaw QC                      [Connected] [Sync]  |
@@ -125,6 +128,7 @@ Legend: `(v)` check icon, `(!)` warning triangle, `(x)` cross icon; `^` triangle
 ### 2.2 Inspect Hub — Photo Spot-Check & Live Line
 
 **Photo Spot-Check (Phone)**
+
 ```text
 +-----------------------------------+
 | Inspect                           |
@@ -156,6 +160,7 @@ Legend: `(v)` check icon, `(!)` warning triangle, `(x)` cross icon; `^` triangle
 `#` is the 8 px verdict stripe on the banner's left edge.
 
 **Defect Detail (tap a detected region)**: bottom sheet on phone, dialog on desktop.
+
 ```text
 +-----------------------------------+
 |              ----                 |
@@ -174,6 +179,7 @@ Legend: `(v)` check icon, `(!)` warning triangle, `(x)` cross icon; `^` triangle
 ```
 
 **Live Detection Screen (Desktop `>= 760 px` vs Phone `< 760 px`)**
+
 - **Desktop:** `Row` -> 4:3 Live Video Feed (left, `flex: 3`) + `320 px` Stats & Finish Panel (right).
 - **Phone:** `ListView` -> 4:3 Live Video Feed (top) + Stats Card + Full-width `Finish Inspection` button (bottom).
 - **Stats card:** run-state chip with icon + word (`Counting` / `Stopped` / `Connecting`), one row per defect class with its marker shape and a `headlineSmall` count, `Total defects` row. `Finish Inspection` uses the 56 dp glove button.
