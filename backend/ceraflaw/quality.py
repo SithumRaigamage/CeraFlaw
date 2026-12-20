@@ -18,7 +18,10 @@ BLUR_MAX_SIDE = 2400
 # same edge density as the small images the thresholds below were tuned on.
 TILE_ANALYSIS_SIDE = 640
 MIN_BRIGHTNESS = 30.0
-MAX_BRIGHTNESS = 235.0
+# Glare is judged by clipped pixels (>= 250), not by the mean: white and cream glazes
+# are bright all over yet keep detail (the bundled marble sample: mean 240, 7.6 %
+# clipped). The mean limit only catches a frame that is almost uniformly white.
+MAX_BRIGHTNESS = 250.0
 MAX_SATURATED_FRACTION = 0.50
 MIN_TILE_FRACTION = 0.25
 MAX_TILES = 1

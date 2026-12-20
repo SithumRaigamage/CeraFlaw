@@ -23,8 +23,8 @@ All notable changes to CeraFlaw are recorded here. The format follows
   `dart format` clean, `flutter analyze` clean and 209 tests passing; real YOLO on
   `frontend/assets/marbletile.jpeg` returns PASS in 16.5 ms median (`model_n`), and a
   live run on the sample video counts 1 line/crack and ends as REVIEW.
-- **Known issue:** the bundled sample tile is refused as RETAKE ("over-exposed") by the
-  photo quality gate, so **Try Sample Tile** shows RETAKE instead of a verdict.
+- **Photo gate:** white and cream glazed tiles are no longer refused as "over-exposed";
+  **Try Sample Tile** now returns a verdict (PASS, 18.2 ms through the real server).
 
 ### Added
 - Backups (CF-2308, ADR 0013): the backend backs up the database and evidence images
@@ -207,6 +207,11 @@ All notable changes to CeraFlaw are recorded here. The format follows
   picker needs. A test now pins the platform permission settings.
 
 ### Fixed
+- Spot-check photos of white or cream tiles are no longer refused as RETAKE "Photo is
+  over-exposed (glare)" just for being bright: glare is now judged by clipped pixels
+  (more than half the frame at 250+), and the average-brightness limit rose from 235 to
+  250 so it only catches a washed-out frame (rule V1). The bundled sample tile (average
+  240, 8 % clipped) was refused before, so **Try Sample Tile** never showed a verdict.
 - A live camera or network stream that stops sending frames no longer ends the run as if
   it had finished: short drops are retried, and 25 failed reads in a row end the run as
   `INCOMPLETE` with "Camera stopped sending frames" (rule V12). Network streams
