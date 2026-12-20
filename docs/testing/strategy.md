@@ -68,3 +68,5 @@ Before tagging a release, on at least one desktop platform:
 - [ ] Finish and save returns home; the run appears in Production History with counts.
 - [ ] Stopping the backend mid-run shows an error in the app, not a crash.
 - [ ] Dark mode, backend address, notes and manual work.
+- [ ] **More > Backups > Back up now** succeeds and **Verify** says OK.
+- [ ] Restore that backup into a scratch folder (`CERAFLAW_DB_PATH=/tmp/restore-test/ceraflaw.db python -m ceraflaw.backup restore <file> --yes`), start the backend on it, and check the records appear in Production History (CF-2308).

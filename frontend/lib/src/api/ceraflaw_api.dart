@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../models/alerts.dart';
 import '../models/analytics_summary.dart';
 import '../models/backend_health.dart';
+import '../models/backups.dart';
 import '../models/batch_view.dart';
 import '../models/detection_status.dart';
 import '../models/handoff.dart';
@@ -67,15 +68,20 @@ class CeraFlawApi {
   final http.Client _client;
   static const _timeout = Duration(seconds: 5);
 
+  /// A backup copies the database and every evidence image, which can take
+  /// longer than an ordinary request on a station with years of photos.
+  static const _backupTimeout = Duration(seconds: 120);
+
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
 
-  Future<http.Response> _send(Future<http.Response> request) async {
+  Future<http.Response> _send(Future<http.Response> request,
+      {Duration timeout = _timeout}) async {
     final http.Response response;
     try {
-      response = await request.timeout(_timeout);
+      response = await request.timeout(timeout);
     } on TimeoutException {
       throw ApiException('Cannot reach the CeraFlaw backend at $baseUrl: '
-          'no answer within ${_timeout.inSeconds} s');
+          'no answer within ${timeout.inSeconds} s');
     } catch (e) {
       throw ApiException('Cannot reach the CeraFlaw backend at $baseUrl');
     }
@@ -525,6 +531,27 @@ class CeraFlawApi {
         .replace(queryParameters: query.isEmpty ? null : query);
     final r = await _send(_client.get(uri));
     return r.body;
+  }
+
+  /// Backup schedule, last error and the backups on the station (CF-2308).
+  Future<BackupStatus> backups() async {
+    final r = await _send(_client.get(_uri('/api/backups')));
+    return BackupStatus.fromJson(_json(r));
+  }
+
+  /// Makes a backup now. Fails with 409 while another backup is running.
+  Future<BackupInfo> createBackup() async {
+    final r = await _send(_client.post(_uri('/api/backups')),
+        timeout: _backupTimeout);
+    return BackupInfo.fromJson(_json(r));
+  }
+
+  /// Checks a backup's checksums and database integrity on the station.
+  Future<BackupVerification> verifyBackup(String name) async {
+    final r = await _send(
+        _client.post(_uri('/api/backups/${Uri.encodeComponent(name)}/verify')),
+        timeout: _backupTimeout);
+    return BackupVerification.fromJson(_json(r));
   }
 
   void close() => _client.close();

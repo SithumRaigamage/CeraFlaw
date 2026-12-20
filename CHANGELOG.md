@@ -26,6 +26,9 @@ All notable changes to CeraFlaw are recorded here. The format follows
   `POST /api/backups/{name}/verify`. Restore with
   `python -m ceraflaw.backup restore FILE --yes` while the backend is stopped; nothing
   is deleted. New settings `CERAFLAW_BACKUP_ENABLED` and `CERAFLAW_BACKUP_DIR`.
+- App: **More > Backups** shows the backup schedule, next run, kept backups and a red
+  banner when the last backup failed; **Back up now** and **Verify** per backup, tested
+  on phone (390x844) and desktop (1400x1000), offline and with a wrong API key.
 - Sprint 1 backend and app essentials (CF-2502 done; CF-2504 to CF-2509 backend done, app UI partly pending):
   - Photo quality gate returns `RETAKE` (blur, exposure, no tile or two tiles) and saves
     nothing; corrupt images get `400`; HEIC and EXIF rotation are supported; a supervisor

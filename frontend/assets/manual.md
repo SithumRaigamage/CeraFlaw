@@ -118,6 +118,19 @@ Use **Export CSV** to copy the history, **Refresh** to reload, or the bin icon t
 
 Open **More > Verdict Thresholds** to change when a defect gives REVIEW or FAIL, whether any crack fails a tile, and how many counted defects fail a line run. Choose **Save** to apply the changes to new inspections, or **Reset to defaults** to go back to the server's values. Thresholds can't be changed while a line run is open.
 
+## Backups
+
+The station copies its inspection history and spot-check photos every night. Open
+**More > Backups** to see when the next backup runs, the backups kept (30 days by
+default) and whether the last one failed. A red message means history is not protected:
+tell your administrator.
+
+- **Back up now** makes a copy straight away, for example before an update.
+- **Verify** checks that a backup is complete and undamaged.
+
+Restoring a backup replaces all history, so it is not done from the app. Your
+administrator stops the CeraFlaw backend on the station and runs the restore there.
+
 ## Notes
 
 Enter a title and message and choose **Add** to keep a note, for example about a shift or a line issue. Notes are stored on this computer. Use the bin icon on a note to remove it.

@@ -11,9 +11,9 @@ Flutter stable (3.47+), Dart SDK >=3.5. Targets macOS, Windows, Linux today; iOS
 | `lib/src/app_scope.dart` | `AppScope` InheritedWidget: `api`, `settings`, `notes`. Get services with `AppScope.of(context)`. |
 | `lib/src/api/ceraflaw_api.dart` | Typed REST client; 5 s timeout; throws `ApiException(message, statusCode)` with the backend's `error` text (`isNetworkError` when nothing answered). |
 | `lib/src/api/connection_hint.dart` | Pure functions that explain a bad backend address per platform (loopback on a phone, `0.0.0.0`, HTTPS page to HTTP backend) and the offline checklist. |
-| `lib/src/models/` | `DetectionStatus`, `DefectCounts`, `Inspection`, `AnalyticsSummary`, `SpotCheckResult`, `Thresholds`, `Note`, `BackendHealth`, `AlertRules`/`AlertItem`, `ServerNote` with `fromJson`. |
+| `lib/src/models/` | `DetectionStatus`, `DefectCounts`, `Inspection`, `AnalyticsSummary`, `SpotCheckResult`, `Thresholds`, `Note`, `BackendHealth`, `AlertRules`/`AlertItem`, `ServerNote`, `BackupStatus`/`BackupInfo`/`BackupVerification` with `fromJson`. |
 | `lib/src/services/` | `SettingsController` (shared_preferences), `NotesRepository` (JSON in app support dir). |
-| `lib/src/screens/` | One file per screen: app shell, dashboard, inspect hub, detection, history, more, thresholds, notes, settings, manual, batch, handoff, deleted items. |
+| `lib/src/screens/` | One file per screen: app shell, dashboard, inspect hub, detection, history, more, thresholds, notes, settings, manual, batch, handoff, deleted items, backups. |
 | `lib/src/widgets/` | `BackendStatus`, `StateMessage`, `BrandMark` (app mark image), `LaunchScreen` (start-up splash, matches the native splash), `offline_help.dart` (`errorAdvice`, `OfflineActions` Retry/Open Settings, `showOfflineHelp` sheet). |
 | `assets/brand/ceraflaw_mark.png` | In-app mark. Generated with `ceraflaw_glyph.png`, all platform icons and the native splash images by `python3 tool/brand/generate_icons.py` (needs `rsvg-convert`); don't edit icon PNGs by hand. |
 | `assets/manual.md` | In-app user manual (end-user facing; keep it in plain language). |

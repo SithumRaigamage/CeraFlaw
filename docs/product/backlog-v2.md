@@ -166,7 +166,7 @@ Goal: a plant can install it without a terminal, and a phone can connect safely 
 | Priority | ID | Story | Acceptance criteria |
 |---|---|---|---|
 | Must | CF-1007 / CF-2105 | Desktop installer and backend service | Given I install the desktop release, then the bundled backend starts with the app (or as a system service) and stops on quit; a power cut restarts it. |
-| Must | CF-2308 | Backup and restore (backend done) | Nightly backups of the database and images with 30-day retention; restore is documented and tested each release. |
+| Must | CF-2308 | Backup and restore (done) | Nightly backups of the database and images with 30-day retention; restore is documented and tested each release. |
 | Must | CF-2201 | Encrypted connections | TLS for cloud/on-prem; stations use TLS or a pinned certificate on the LAN. |
 | Must | CF-2206 | Dependency and secret scanning | CI runs pip-audit, dart pub outdated, CodeQL and secret scanning; fails on high-severity findings. |
 | Must | CF-2510 | Release licence and store readiness | Written licence decision for Ultralytics weights (commercial licence, AGPL release or another detector) recorded in an ADR; dependency licence list; signed iOS/Android/desktop builds; store metadata, privacy declaration and screenshots ready. |
@@ -1384,7 +1384,7 @@ Keep the system fast, healthy and easy to diagnose.
 
 **As an** Admin, **I want** automatic backups of the server database and images, **so that** we can recover from disk failure.
 
-*Priority:* Must · *Status:* In progress (backend done: nightly zip backups with catch-up, 30-day retention, `/api/backups` list, create, download and verify, offline CLI restore, ADR 0013, procedure in `docs/operations/deployment.md`; app Backups screen pending)
+*Priority:* Must · *Status:* Done (nightly zip backups with catch-up, 30-day retention, `/api/backups` list, create, download and verify, offline CLI restore, ADR 0013, procedure in `docs/operations/deployment.md`; app **More > Backups** shows the schedule and last error, backs up now and verifies. The restore test at each release is a release-checklist step.)
 
 - Then nightly backups run with 30-day retention, and a documented restore is tested each release.
 
