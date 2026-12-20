@@ -411,3 +411,43 @@ def test_copypaste_weights_pick_the_weighted_patch():
         img, [], [common, rare], random.Random(0), max_paste=3, weights=[0.0, 1.0]
     )
     assert boxes and all(b.cls == 2 for b in boxes)
+
+
+def test_augment_balance_with_no_usable_op_writes_nothing(tmp_path):
+    images, labels = make_imbalanced_folder(tmp_path)
+    # copypaste only, but no donor of the paste classes: nothing usable is left
+    count = dt.augment_folder(
+        images,
+        labels,
+        tmp_path / "out",
+        ops=("copypaste",),
+        classes=CLASSES,
+        balance=True,
+        paste_classes=("none",),
+    )
+    assert count == 0
+
+
+def test_verify_splits_same_source_name_in_train_and_eval_is_only_a_warning(tmp_path):
+    make_split_dataset(tmp_path)
+    add_sample(tmp_path, "train", "dup", 700, "1 0.5 0.5 0.2 0.2")
+    add_sample(tmp_path, "test", "dup", 701, "1 0.5 0.5 0.2 0.2")
+    manifest = tmp_path / "augment_manifest.csv"
+    manifest.write_text("image,source,op\ndup_glare.jpg,dup.jpg,glare\n")
+    report = dt.verify_splits(tmp_path, CLASSES, augment_manifest=manifest)
+    assert not any(i.code == "augment-source-leak" for i in report.errors)
+    assert any(i.code == "ambiguous-source" for i in report.warnings)
+
+
+def test_flat_dataset_imbalance_hint_suggests_augment(tmp_path):
+    for i in range(4):
+        add_sample(tmp_path, "", f"e{i}", i + 1, "0 0.5 0.5 0.3 0.3")
+    add_sample(tmp_path, "", "s0", 9, "1 0.5 0.5 0.3 0.3")
+    report = dt.balance_dataset(tmp_path, CLASSES, min_train_instances=0, max_imbalance=2)
+    assert any("all: surface-defect" in w and "augment --balance" in w for w in report.warnings)
+
+
+def test_splits_cli_rejects_bad_ratios(tmp_path):
+    for bad in ("a,b,c", "0.5,0.5,0.5"):
+        with pytest.raises(SystemExit):
+            dt.main(["splits", str(tmp_path), "--ratios", bad])

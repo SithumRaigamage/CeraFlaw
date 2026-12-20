@@ -402,6 +402,7 @@ def verify_splits(
                     )
 
     eval_images = {s.image.name: s.split for s in samples if s.split in {"val", "test"}}
+    train_names = {s.image.name for s in samples if s.split == "train"}
     if augment_manifest is not None:
         with augment_manifest.open(newline="", encoding="utf-8") as fh:
             rows = list(csv.DictReader(fh))
@@ -413,7 +414,15 @@ def verify_splits(
                     row["image"],
                     f"augmented copy is in {eval_images[row['image']]}; augment train only",
                 )
-            if row.get("source") in eval_images:
+            source = row.get("source")
+            if source in eval_images and source in train_names:
+                report.add(
+                    "warning",
+                    "ambiguous-source",
+                    row["image"],
+                    f"source name {source} exists in train and {eval_images[source]}; rename one",
+                )
+            elif source in eval_images:
                 report.add(
                     "error",
                     "augment-source-leak",
@@ -591,7 +600,7 @@ def imbalance_warnings(
             elif top / n > max_imbalance:
                 hint = (
                     f"augment --balance (repeat factor ~x{math.ceil(top / n)})"
-                    if split == "train"
+                    if split in {"train", "all"}
                     else "collect more tiles with it; never augment val/test"
                 )
                 out.append(
@@ -951,6 +960,8 @@ def augment_folder(
             )
 
     usable = [op for op in ops if op != "copypaste" or patches]
+    if not usable:
+        log.warning("no usable augmentation ops left (copypaste needs donor defects)")
     plan: dict[str, int] = {}
     weights: list[float] | None = None
     if balance:
@@ -960,7 +971,7 @@ def augment_folder(
 
     rows = []
     for img_path in sorted(p for p in images_dir.iterdir() if is_image(p)):
-        if balance and not plan.get(img_path.name):
+        if not usable or (balance and not plan.get(img_path.name)):
             continue
         img = cv2.imread(str(img_path))
         if img is None:
@@ -1035,7 +1046,8 @@ def main(argv: list[str] | None = None) -> int:
     aug_p.add_argument(
         "--balance",
         action="store_true",
-        help="oversample rare classes: copies per image from repeat factors, random op each",
+        help="oversample rare classes: copies per image from repeat factors, random op each "
+        "(--copies is ignored)",
     )
     aug_p.add_argument("--max-copies", type=int, default=4, help="cap per image with --balance")
 
@@ -1088,9 +1100,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if args.strict and report.failures else 0
 
     if args.cmd == "splits":
-        values = [float(v) for v in args.ratios.split(",")]
+        try:
+            values = [float(v) for v in args.ratios.split(",")]
+        except ValueError:
+            parser.error(f"--ratios must be numbers, not {args.ratios!r}")
         if len(values) != 3:
             parser.error("--ratios needs three values: train,val,test")
+        if abs(sum(values) - 1.0) > 0.01:
+            parser.error(f"--ratios must add up to 1, not {sum(values):.2f}")
         report = verify_splits(
             args.dataset_dir,
             classes,
@@ -1103,8 +1120,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         print_splits(report)
         if args.freeze:
-            if report.errors:
-                emit("Not freezing: fix the errors first.")
+            if report.errors or (args.strict and report.warnings):
+                emit("Not freezing: fix the errors (and warnings, with --strict) first.")
                 return 1
             sums = split_checksums(args.dataset_dir, "test")
             write_checksums(sums, args.freeze)

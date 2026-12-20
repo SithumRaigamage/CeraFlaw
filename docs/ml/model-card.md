@@ -68,7 +68,9 @@ licence on CeraFlaw's code. Resolve this before distributing builds widely.
 Follow the [dataset plan](dataset-plan.md). In short:
 
 1. Collect and label images per the plan, with a `tile_id` for every image, and check
-   them with `scripts/dataset_tools.py validate` and `balance --strict`.
+   them with `scripts/dataset_tools.py validate`, `splits --freeze test.sha256` (then
+   `--frozen` on every later run) and `balance --strict`. Use `augment --balance` on train
+   for rare classes (see the [dataset card](dataset-card.md)).
 2. Train with Ultralytics, for example
    `yolo detect train model=yolo11s.pt data=ceraflaw.yaml epochs=200 imgsz=1024 flipud=0.5`.
 3. Pick the threshold on val, then score the new `best.pt` and the current default on the
@@ -78,7 +80,8 @@ Follow the [dataset plan](dataset-plan.md). In short:
 4. Copy the weights to `backend/models/`, update this card's table (with the dataset
    version and threshold), and record the change in `CHANGELOG.md`.
 5. Run the backend on `tests/data/sample.mp4` and a real recording to check counts.
-6. For phones, export and parity-check per [on-device export](on-device-export.md).
+6. For phones, export and parity-check per [on-device export](on-device-export.md), with
+   `scripts/export_model.py export` and `export_model.py parity`.
 
 ## Open items
 

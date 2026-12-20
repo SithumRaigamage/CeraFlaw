@@ -78,6 +78,7 @@ def test_plan_cli_prints_command_notes_and_parity_steps(capsys):
     assert "yolo export model=best.pt format=litert imgsz=1024 quantize=w8a32" in out
     assert "ceraflaw-det-dev-w8a32.tflite" in out
     assert "evaluate_per_tile.py" in out and "export_model.py parity" in out
+    assert "project=runs/parity name=export exist_ok=True" in out
 
 
 def evaluation(map50=0.85, caught=(20, 20, 20), tiles=20, frr=0.02) -> dict:

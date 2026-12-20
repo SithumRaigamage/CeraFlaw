@@ -102,7 +102,7 @@ the **frozen test split** against the source `best.pt`:
 ```bash
 # 1. Predictions from each export (Core ML predict needs macOS).
 yolo predict model=ceraflaw-det-v2.1-int8.mlpackage source=/data/ceraflaw-ds-v2/images/test \
-    conf=0.001 save_txt=True save_conf=True project=runs/parity name=coreml_int8
+    conf=0.001 save_txt=True save_conf=True project=runs/parity name=coreml_int8 exist_ok=True
 
 # 2. Same per-tile scoring as the .pt model (from backend/, PYTHONPATH=.)
 python scripts/evaluate_per_tile.py /data/ceraflaw-ds-v2 --split test \

@@ -149,7 +149,7 @@ def parity_commands(output: Path, model: Path, dataset: str = "/data/ceraflaw-ds
     for name, weights in (("source", model), ("export", output)):
         cmds.append(
             f"yolo predict model={weights} source={dataset}/images/test conf=0.001 "
-            f"save_txt=True save_conf=True project=runs/parity name={name}"
+            f"save_txt=True save_conf=True project=runs/parity name={name} exist_ok=True"
         )
         cmds.append(
             f"PYTHONPATH=. python scripts/evaluate_per_tile.py {dataset} --split test "
