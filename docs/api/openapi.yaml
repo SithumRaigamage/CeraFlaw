@@ -7,10 +7,11 @@ info:
     detection, runs photo spot-checks and serves inspection history. Every verdict
     comes from one rules engine (ADR 0010) and is stored with its thresholds, rule
     version and model. When `CERAFLAW_API_KEY` is set, every route except
-    `/api/health` needs a matching `X-API-Key` header (401), and 10 wrong keys from
-    one address within 60 s answer 429 with `Retry-After`; otherwise bind it to
-    localhost or a trusted network only. On a loopback bind, a `Host` header naming a
-    domain other than `localhost` gets 403 (DNS-rebinding guard). Every error body is
+    `/api/health` needs a matching `X-API-Key` header (401), and 10 different wrong
+    keys from one address within 60 s answer 429 with `Retry-After`; otherwise bind it
+    to localhost or a trusted network only. A `Host` header naming anything other than
+    `localhost`, an IP address or a name in `CERAFLAW_ALLOWED_HOSTS` gets 403
+    (DNS-rebinding guard). Every error body is
     `{"error": "..."}`, including 403, 404, 405, 413 and 429.
 servers:
   - url: http://127.0.0.1:5000
@@ -1174,7 +1175,7 @@ components:
       type: apiKey
       in: header
       name: X-API-Key
-      description: Optional. Required on every route except /api/health when CERAFLAW_API_KEY is set; 10 wrong keys in 60 s from one address give 429 with Retry-After.
+      description: Optional. Required on every route except /api/health when CERAFLAW_API_KEY is set; 10 different wrong keys in 60 s from one address give 429 with Retry-After.
 security:
   - ApiKey: []
   - {}

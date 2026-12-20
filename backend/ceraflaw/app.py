@@ -14,7 +14,7 @@ import sqlite3
 import tempfile
 import threading
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -72,15 +72,17 @@ MAX_PAGE = 1000
 # many, new viewers get 503 and should poll /api/detection/frame, so API calls always have
 # threads left (start, stop and status must never queue behind live views).
 MAX_STREAM_CLIENTS = 4
-LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 # Default CORS: browser pages served from this machine only (any port). Desktop and mobile
 # apps are not browsers and need no CORS; a web build served elsewhere needs
 # CERAFLAW_CORS_ORIGINS. Other sites the operator visits cannot script the API.
 LOCAL_ORIGINS = re.compile(r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$")
-# Wrong API keys: this many from one client address within the window locks it out
-# (429) until the window passes, so a key cannot be brute-forced over the LAN.
+# Wrong API keys: this many DIFFERENT wrong keys from one client address within the window
+# lock it out (429) until the window passes, so a key cannot be brute-forced over the LAN.
+# A missing key and repeats of the same stale key are not counted: an app polling with an
+# old key must not lock out every operator who shares its address (NAT, proxy, Docker).
 MAX_AUTH_FAILURES = 10
 AUTH_WINDOW_SECONDS = 60.0
+MAX_TRACKED_CLIENTS = 10_000
 MAX_IMAGE_PIXELS = 40_000_000
 _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 ZERO_COUNTS = {"edge_chipping_count": 0, "surface_defect_count": 0, "line_crack_count": 0}
@@ -253,19 +255,38 @@ def decode_image_bytes(raw: bytes, *, max_bytes: int | None = None) -> np.ndarra
         return None
 
 
-def _host_allowed(host_header: str) -> bool:
-    """Whether a ``Host`` header is acceptable for a backend bound to loopback.
-
-    DNS rebinding makes a browser send requests for an attacker's domain to 127.0.0.1,
-    always with that domain name in ``Host``. Loopback names and IP literals cannot be
-    rebound, so they are allowed (IP literals also cover the Android emulator's 10.0.2.2).
-    """
+def _host_name(host_header: str) -> str:
+    """The host part of a ``Host`` header, lower case, without port or IPv6 brackets."""
     host = host_header.strip().lower()
     if host.startswith("["):  # [::1]:5000
-        host = host[1:].split("]", 1)[0]
-    elif host.count(":") == 1:
-        host = host.split(":", 1)[0]
-    if host in LOOPBACK_HOSTS:
+        return host[1:].split("]", 1)[0]
+    if host.count(":") == 1:
+        return host.split(":", 1)[0]
+    return host
+
+
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _host_allowed(host_header: str, allowed: frozenset[str] = frozenset()) -> bool:
+    """Whether a ``Host`` header names this station rather than someone else's domain.
+
+    DNS rebinding makes a browser send requests for an attacker's domain to the station,
+    always with that domain name in ``Host``. ``localhost`` and IP literals cannot be
+    rebound, so they are always allowed (IP literals also cover the Android emulator's
+    10.0.2.2 and phones using the station's LAN address). Other names must be listed in
+    ``CERAFLAW_ALLOWED_HOSTS``; ``*`` there turns the check off.
+    """
+    if "*" in allowed:
+        return True
+    host = _host_name(host_header)
+    if host == "localhost" or host in allowed:
         return True
     try:
         ipaddress.ip_address(host)
@@ -275,44 +296,60 @@ def _host_allowed(host_header: str) -> bool:
 
 
 class AuthThrottle:
-    """Counts wrong API keys per client address in a sliding window."""
+    """Counts distinct wrong API keys per client address in a sliding window."""
 
     def __init__(
         self,
         max_failures: int = MAX_AUTH_FAILURES,
         window: float = AUTH_WINDOW_SECONDS,
         clock=time.monotonic,
+        max_clients: int = MAX_TRACKED_CLIENTS,
     ) -> None:
         self.max_failures = max_failures
         self.window = window
         self.clock = clock
+        self.max_clients = max_clients
         self._lock = threading.Lock()
-        self._failures: dict[str, deque[float]] = defaultdict(deque)
+        # client -> (time, digest of the wrong key) in arrival order; least recent first
+        self._failures: OrderedDict[str, deque[tuple[float, bytes]]] = OrderedDict()
 
-    def _prune(self, client: str, now: float) -> deque[float]:
-        times = self._failures[client]
-        while times and now - times[0] >= self.window:
-            times.popleft()
-        return times
+    def _prune(self, client: str, now: float) -> deque[tuple[float, bytes]] | None:
+        entries = self._failures.get(client)
+        if entries is None:
+            return None
+        while entries and now - entries[0][0] >= self.window:
+            entries.popleft()
+        if not entries:
+            del self._failures[client]
+            return None
+        return entries
 
     def retry_after(self, client: str) -> int:
         """Seconds until ``client`` may try again, or 0 when it is not locked out."""
         with self._lock:
             now = self.clock()
-            times = self._prune(client, now)
-            if len(times) < self.max_failures:
-                if not times:
-                    del self._failures[client]
+            entries = self._prune(client, now)
+            if entries is None or len(entries) < self.max_failures:
                 return 0
-            return max(1, int(self.window - (now - times[0])) + 1)
+            return max(1, int(self.window - (now - entries[0][0])) + 1)
 
-    def failed(self, client: str) -> None:
+    def failed(self, client: str, supplied: bytes) -> None:
+        """Record a wrong key; the same wrong key again within the window counts once."""
+        if not supplied:
+            return
+        digest = hashlib.sha256(supplied).digest()
         with self._lock:
             now = self.clock()
-            self._prune(client, now).append(now)
-            if len(self._failures) > 10_000:  # bound memory under a spray of addresses
-                for key in [k for k, v in self._failures.items() if not self._prune(k, now)]:
-                    del self._failures[key]
+            entries = self._prune(client, now)
+            if entries is None:
+                entries = self._failures[client] = deque()
+            elif any(d == digest for _, d in entries):
+                self._failures.move_to_end(client)
+                return
+            entries.append((now, digest))
+            self._failures.move_to_end(client)
+            while len(self._failures) > self.max_clients:  # bound memory, O(1) per call
+                self._failures.popitem(last=False)
 
 
 def _bool_arg(name: str, default: bool = False) -> bool:
@@ -398,15 +435,18 @@ def create_app(
     else:
         origins = [LOCAL_ORIGINS]
     CORS(app, origins=origins)
-    loopback_only = config.host in LOOPBACK_HOSTS
+    allowed_hosts = frozenset(
+        h.strip().lower() for h in config.allowed_hosts.split(",") if h.strip()
+    )
     throttle = AuthThrottle()
-    if config.host not in {"127.0.0.1", "localhost", "::1"} and not config.api_key:
+    lan_bind = not _is_loopback(config.host)
+    if lan_bind and not config.api_key:
         log.warning(
             "Binding to non-localhost host %r without CERAFLAW_API_KEY; "
             "set CERAFLAW_API_KEY and use TLS for untrusted networks",
             config.host,
         )
-    if config.host not in {"127.0.0.1", "localhost", "::1"} and (raw_origins == "*"):
+    if lan_bind and raw_origins == "*":
         log.warning(
             "CORS is open to all origins on a non-localhost host %r; "
             "set CERAFLAW_CORS_ORIGINS to the app origins",
@@ -439,9 +479,9 @@ def create_app(
 
     @app.before_request
     def check_host():
-        # DNS-rebinding guard, only when the API is meant for this machine alone (on a
-        # LAN bind, clients reach it by whatever name or address the site uses)
-        if loopback_only and not _host_allowed(request.host):
+        # DNS-rebinding guard on every bind: in Docker the backend binds 0.0.0.0 even when
+        # only the host's loopback can reach it, so the bind address proves nothing
+        if not _host_allowed(request.host, allowed_hosts):
             return error("Host not allowed", 403)
         return None
 
@@ -465,7 +505,7 @@ def create_app(
         # match the key's UTF-8 bytes (what a client sending the key as UTF-8 puts on the wire)
         wire = supplied.encode("latin-1", errors="replace")
         if not hmac.compare_digest(wire, config.api_key.encode()):
-            throttle.failed(client)
+            throttle.failed(client, wire)
             log.warning("Wrong or missing API key from %s for %s", client, request.path)
             return error("API key required (X-API-Key)", 401)
         return None

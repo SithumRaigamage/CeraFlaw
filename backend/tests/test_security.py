@@ -58,8 +58,9 @@ def test_non_ascii_configured_key_matches_utf8_on_the_wire(db):
 
 def test_wrong_keys_lock_out_the_client_with_429(db):
     client = make_client(db, api_key="s3cret")
-    for _ in range(app_module.MAX_AUTH_FAILURES):
-        assert client.get("/api/history", headers={"X-API-Key": "guess"}).status_code == 401
+    for i in range(app_module.MAX_AUTH_FAILURES):
+        r = client.get("/api/history", headers={"X-API-Key": f"guess-{i}"})
+        assert r.status_code == 401
     r = client.get("/api/history", headers={"X-API-Key": "s3cret"})
     assert r.status_code == 429  # locked out even with the right key until the window passes
     assert int(r.headers["Retry-After"]) >= 1
@@ -70,8 +71,8 @@ def test_wrong_keys_lock_out_the_client_with_429(db):
 def test_lockout_is_per_client_address(db):
     client = make_client(db, api_key="s3cret")
     attacker = {"REMOTE_ADDR": "10.0.0.66"}
-    for _ in range(app_module.MAX_AUTH_FAILURES):
-        client.get("/api/history", headers={"X-API-Key": "guess"}, environ_base=attacker)
+    for i in range(app_module.MAX_AUTH_FAILURES):
+        client.get("/api/history", headers={"X-API-Key": f"guess-{i}"}, environ_base=attacker)
     assert client.get("/api/history", environ_base=attacker).status_code == 429
     operator = {"REMOTE_ADDR": "10.0.0.5"}
     r = client.get("/api/history", headers={"X-API-Key": "s3cret"}, environ_base=operator)
@@ -81,14 +82,36 @@ def test_lockout_is_per_client_address(db):
 def test_throttle_window_expires():
     now = [0.0]
     throttle = AuthThrottle(max_failures=3, window=60, clock=lambda: now[0])
-    for _ in range(3):
-        throttle.failed("a")
+    for key in (b"k1", b"k2", b"k3"):
+        throttle.failed("a", key)
     assert throttle.retry_after("a") == 61
     now[0] = 30
     assert 1 <= throttle.retry_after("a") <= 31
     now[0] = 60
     assert throttle.retry_after("a") == 0
     assert "a" not in throttle._failures  # forgotten, no unbounded growth
+
+
+def test_a_stale_key_repeated_does_not_lock_anyone_out(db):
+    # one tablet polling every second with an old key, behind the same NAT as everyone
+    client = make_client(db, api_key="s3cret")
+    for _ in range(app_module.MAX_AUTH_FAILURES * 3):
+        assert client.get("/api/history", headers={"X-API-Key": "old-key"}).status_code == 401
+    assert client.get("/api/history", headers={"X-API-Key": "s3cret"}).status_code == 200
+
+
+def test_a_missing_key_is_401_but_not_counted(db):
+    client = make_client(db, api_key="s3cret")
+    for _ in range(app_module.MAX_AUTH_FAILURES * 3):
+        assert client.get("/api/history").status_code == 401
+    assert client.get("/api/history", headers={"X-API-Key": "s3cret"}).status_code == 200
+
+
+def test_throttle_tracks_a_bounded_number_of_clients():
+    throttle = AuthThrottle(max_failures=2, window=60, clock=lambda: 0.0, max_clients=3)
+    for n in range(10):
+        throttle.failed(f"10.0.0.{n}", b"guess")
+    assert list(throttle._failures) == ["10.0.0.7", "10.0.0.8", "10.0.0.9"]
 
 
 def test_no_throttle_without_an_api_key(db):
@@ -121,12 +144,31 @@ def test_rebound_host_is_403_on_a_loopback_bind(db):
     assert client.get("/api/history", headers={"Host": "127.0.0.1:5000"}).status_code == 200
 
 
-def test_any_host_is_accepted_on_a_lan_bind(db):
-    client = make_client(db, host="0.0.0.0", api_key="s3cret")
-    r = client.get(
-        "/api/history", headers={"Host": "inspection-pc.local:5000", "X-API-Key": "s3cret"}
-    )
-    assert r.status_code == 200
+def test_rebinding_is_blocked_on_a_docker_style_bind(db):
+    # Docker binds 0.0.0.0 inside the container even when only the host's loopback is
+    # published, so the bind address cannot decide whether to check Host
+    client = make_client(db, host="0.0.0.0")
+    assert client.get("/api/history", headers={"Host": "attacker.example"}).status_code == 403
+    assert client.get("/api/history", headers={"Host": "192.168.1.20:5000"}).status_code == 200
+
+
+def test_lan_host_names_must_be_listed(db):
+    client = make_client(db, host="0.0.0.0", allowed_hosts="inspection-pc.local, QA-Station")
+    for host in ("inspection-pc.local:5000", "qa-station"):
+        assert client.get("/api/history", headers={"Host": host}).status_code == 200, host
+    assert client.get("/api/history", headers={"Host": "other.local"}).status_code == 403
+
+
+def test_allowed_hosts_star_turns_the_check_off(db):
+    client = make_client(db, host="0.0.0.0", allowed_hosts="*")
+    assert client.get("/api/history", headers={"Host": "anything.example"}).status_code == 200
+
+
+def test_loopback_detection_covers_every_spelling():
+    from ceraflaw.app import _is_loopback
+
+    assert all(_is_loopback(h) for h in ("127.0.0.1", "127.0.0.2", "::1", "localhost"))
+    assert not any(_is_loopback(h) for h in ("0.0.0.0", "192.168.1.20", "station.local"))
 
 
 # --- CORS default -------------------------------------------------------------------

@@ -89,6 +89,9 @@ All backend settings are optional environment variables. See
 | `CERAFLAW_CRACK_ALWAYS_FAILS` | `false` | Any crack is FAIL |
 | `CERAFLAW_RUN_FAIL_DEFECTS` | `5` | Counted defects at which a line run FAILs |
 | `CERAFLAW_MAX_UPLOAD_MB` | `20` | Largest spot-check upload |
+| `CERAFLAW_API_KEY` | empty | When set, every route but `/api/health` needs the `X-API-Key` header; enter the same key in the app's Settings |
+| `CERAFLAW_CORS_ORIGINS` | empty | Browser origins allowed to call the API; empty means pages served from this machine, `*` any site |
+| `CERAFLAW_ALLOWED_HOSTS` | empty | Host names clients may use besides `localhost` and IP addresses (e.g. `inspection-pc.local`); `*` turns the check off |
 | `CERAFLAW_LINE_X` / `CERAFLAW_LINE_OFFSET` | `512` / `15` | Counting line position and tolerance (px, on a 1024x768 frame) |
 | `CERAFLAW_SHOW_WINDOW` | `0` | `1` opens an OpenCV preview window |
 | `CERAFLAW_BACKUP_ENABLED` | `1` | `0` turns off the nightly backup schedule (manual backups through the API still work) |

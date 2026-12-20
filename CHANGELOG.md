@@ -191,14 +191,18 @@ All notable changes to CeraFlaw are recorded here. The format follows
 - The API key now protects every route but `/api/health`: the deprecated `/` and
   `/get_counts`, which start and stop runs, no longer bypass it. A key with non-ASCII
   characters is compared as UTF-8 bytes, so a wrong one is a `401`, not a `500`.
-- Ten wrong API keys from one address within 60 seconds lock that address out with
-  `429` and `Retry-After` until the window passes; wrong keys are logged without the key.
+- Ten different wrong API keys from one address within 60 seconds lock that address out
+  with `429` and `Retry-After` until the window passes. A missing key or one stale key
+  repeated is not counted, so a single misconfigured tablet cannot lock out a whole
+  site behind NAT. Wrong keys are logged without the key.
 - CORS now defaults to pages served from the station itself (`localhost`, `127.0.0.1`,
   `[::1]`, any port) instead of every site. **Upgrade note:** a web build served from
   another machine needs its origin in `CERAFLAW_CORS_ORIGINS` (or `*`). Desktop and
   mobile apps are unaffected.
-- On the default loopback bind, requests whose `Host` is a domain name other than
-  `localhost` get `403` (DNS-rebinding guard).
+- Requests whose `Host` is a name other than `localhost`, an IP address or a name in
+  the new `CERAFLAW_ALLOWED_HOSTS` get `403` (DNS-rebinding guard, also inside Docker).
+  **Upgrade note:** if clients reach the station by host name (for example
+  `inspection-pc.local`), list it in `CERAFLAW_ALLOWED_HOSTS`.
 - An image Pillow refuses (decompression bomb, corrupt data) is no longer decoded by
   the OpenCV fallback, which could allocate several GB.
 - Android release builds can reach the station over LAN HTTP (network security config,
