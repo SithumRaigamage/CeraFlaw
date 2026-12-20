@@ -15,6 +15,14 @@ from .detector import DefectCounter
 log = logging.getLogger(__name__)
 
 ZERO_COUNTS = {"edge_chipping_count": 0, "surface_defect_count": 0, "line_crack_count": 0}
+CAMERA_LOST = "Camera stopped sending frames"
+
+
+def is_live_source(source: int | str) -> bool:
+    """A camera index or a network stream, as opposed to a recorded video file."""
+    return isinstance(source, int) or "://" in str(source)
+
+
 ProgressFn = Callable[[dict[str, int]], None]
 
 
@@ -33,6 +41,8 @@ class DetectionWorker:
         capture_factory: Callable[[int | str], cv2.VideoCapture] = cv2.VideoCapture,
         max_preview_fps: float = 15.0,
         progress_interval: float = 5.0,
+        max_read_failures: int = 25,
+        retry_delay: float = 0.04,
     ) -> None:
         self._counter_factory = counter_factory
         self._counter: DefectCounter | None = None
@@ -50,6 +60,10 @@ class DetectionWorker:
         self._preview_interval = 1.0 / max_preview_fps if max_preview_fps > 0 else 0.0
         self._last_preview = 0.0
         self._progress_interval = progress_interval
+        # a live camera or stream may drop a frame now and then; only this many failed
+        # reads in a row end the run, and then as an error (INCOMPLETE, rule V12)
+        self._max_read_failures = max(1, max_read_failures)
+        self._retry_delay = retry_delay
         self.on_progress: ProgressFn | None = None
         self._error: str | None = None
         self._frames_processed = 0
@@ -133,8 +147,8 @@ class DetectionWorker:
 
     def _open_capture(self) -> cv2.VideoCapture:
         cap = self._capture_factory(self.source)
-        if isinstance(self.source, int):
-            # live cameras: keep only the newest frame so slow inference does not
+        if is_live_source(self.source):
+            # live cameras and network streams: keep only the newest frame so slow inference does not
             # build up seconds of latency in the driver buffer
             try:
                 cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
@@ -152,12 +166,26 @@ class DetectionWorker:
             return
         log.info("Detection started on source %r", self.source)
         last_progress = time.monotonic()
+        live = is_live_source(self.source)
+        failures = 0
         try:
             while not self._stop.is_set():
                 ok, frame = cap.read()
                 if not ok or frame is None:
-                    log.info("Video source ended")
-                    break
+                    if not live:
+                        log.info("Video source ended")
+                        break
+                    # a live source never "ends": a dropped frame is retried, and a camera
+                    # that stays silent is an error, so the run is saved INCOMPLETE, not
+                    # as a finished run with a verdict on partial counts
+                    failures += 1
+                    if failures >= self._max_read_failures:
+                        self.error = CAMERA_LOST
+                        log.error("%s (%d failed reads)", CAMERA_LOST, failures)
+                        break
+                    self._stop.wait(self._retry_delay)
+                    continue
+                failures = 0
                 annotated = self._counter.process_frame(frame)
                 with self._lock:
                     self._frames_processed += 1

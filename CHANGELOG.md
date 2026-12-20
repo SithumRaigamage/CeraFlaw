@@ -7,6 +7,10 @@ All notable changes to CeraFlaw are recorded here. The format follows
 ## [Unreleased]
 
 ### Summary
+- Backups (CF-2308): nightly zip backups of the database and evidence images, list,
+  create, download and verify through `/api/backups`, and an offline CLI restore.
+- Reliability: a live camera that stops sending frames now ends the run as INCOMPLETE,
+  not as a finished run; live views are capped so they cannot starve the API.
 - Final QA pass: backend (ruff + 160 tests) and frontend (format + analyze + 184 tests) green;
   real YOLO smoke check on `frontend/assets/marbletile.jpeg` runs and returns PASS.
 - Security hardening: OPTIONS preflight exempt from API key, model-name/path traversal
@@ -15,6 +19,13 @@ All notable changes to CeraFlaw are recorded here. The format follows
   recovery flows, settings and notes tests.
 
 ### Added
+- Backups (CF-2308, ADR 0013): the backend backs up the database and evidence images
+  every night at `CERAFLAW_BACKUP_TIME` (default 02:00 station time), catches up after
+  downtime, and keeps `CERAFLAW_BACKUP_RETENTION_DAYS` (default 30). `GET` and
+  `POST /api/backups`, `GET /api/backups/{name}` (download) and
+  `POST /api/backups/{name}/verify`. Restore with
+  `python -m ceraflaw.backup restore FILE --yes` while the backend is stopped; nothing
+  is deleted. New settings `CERAFLAW_BACKUP_ENABLED` and `CERAFLAW_BACKUP_DIR`.
 - Sprint 1 backend and app essentials (CF-2502 done; CF-2504 to CF-2509 backend done, app UI partly pending):
   - Photo quality gate returns `RETAKE` (blur, exposure, no tile or two tiles) and saves
     nothing; corrupt images get `400`; HEIC and EXIF rotation are supported; a supervisor
@@ -166,6 +177,15 @@ All notable changes to CeraFlaw are recorded here. The format follows
   schema, security and model-card docs that must stay in sync.
 
 ### Fixed
+- A live camera or network stream that stops sending frames no longer ends the run as if
+  it had finished: short drops are retried, and 25 failed reads in a row end the run as
+  `INCOMPLETE` with "Camera stopped sending frames" (rule V12). Network streams
+  (`rtsp://`, `http://`) now also keep only the newest frame, like USB cameras.
+- At most 4 MJPEG live views are served at once (more get `503`), so open viewers can no
+  longer use up the server's threads and block start, stop and status.
+- `docs/api/openapi.yaml` declared `/api/inspections/{id}` twice, which made the file
+  invalid; GET and DELETE are now one path.
+- A handoff test depended on the day it ran.
 - Sharp phone photos of plain tiles no longer come back RETAKE ("Photo is blurred"). The
   blur limit was tuned on small, busy test images; it is now calibrated on real 1600 px
   phone photos (minimum 10, measured at up to 2400 px), and the one-tile check runs on a

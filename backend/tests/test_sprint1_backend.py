@@ -542,6 +542,12 @@ def test_handoff_summary_and_carry_over(client, db):
         shift="C",
         shift_date="2026-12-18",
     )
+    # started_at defaults to the real clock; pin it so the review's age is measured from the
+    # night before the handoff window, whatever day the test runs
+    with db._lock, db._conn:
+        db._conn.execute(
+            "UPDATE inspections SET started_at = ? WHERE id = ?", ("2026-12-18T23:00:00+00:00", old)
+        )
     inc = db.start_inspection(
         "B-2", "60x60", operator="Nimal", station="Line-1", shift="A", shift_date="2026-12-19"
     )

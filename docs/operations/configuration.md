@@ -27,6 +27,16 @@ shell, a service manager or `docker run -e`).
 | `CERAFLAW_BATCH_PATTERN` | empty | Optional regex that a normalised batch ID must match (CF-2504). |
 | `CERAFLAW_API_KEY` | empty | When set, every `/api/*` route except `/api/health` needs a matching `X-API-Key` header (CF-2509). |
 | `CERAFLAW_ALLOW_PURGE` | `false` | `true` allows `DELETE /api/history`; it writes a CSV export first (CF-2508). |
+| `CERAFLAW_CORS_ORIGINS` | `*` | Comma-separated origins allowed by CORS. Set it to the web app's origin on any non-localhost host. |
+| `CERAFLAW_ALERTS_ENABLED` | `true` | Turns the alert rules below on or off (CF-1902). |
+| `CERAFLAW_BATCH_FAIL_RATE_PCT` | `20.0` | Alert when a batch's FAIL share reaches this percentage, once it has `CERAFLAW_BATCH_MIN_RECORDS` records. |
+| `CERAFLAW_BATCH_MIN_RECORDS` | `5` | Records a batch needs before the fail-rate alert applies. |
+| `CERAFLAW_LINE_DEFECT_LIMIT` | `5` | Alert when one line run counts this many defects. |
+| `CERAFLAW_CRACK_ALERT` | `true` | Alert on every crack. |
+| `CERAFLAW_BACKUP_ENABLED` | `true` | Nightly backups of the database and evidence images (CF-2308). `POST /api/backups` works either way. |
+| `CERAFLAW_BACKUP_DIR` | `backups/` next to the database | Where backups are written. Point it at a second disk or a network share: a backup on the same disk does not survive a disk failure. |
+| `CERAFLAW_BACKUP_TIME` | `02:00` | Local time (in `CERAFLAW_TIMEZONE`) of the nightly backup, `HH:MM`. A station that was off at that time backs up as soon as it starts. The backend refuses to start on a bad value. |
+| `CERAFLAW_BACKUP_RETENTION_DAYS` | `30` | Backups older than this are deleted; the newest is always kept. |
 | `CERAFLAW_LINE_X` | `512` | X position of the counting line in the 1024x768 frame. |
 | `CERAFLAW_LINE_OFFSET` | `15` | How close (px) a defect centre must come to the line to be counted. Increase if fast conveyors cause misses. |
 | `CERAFLAW_SHOW_WINDOW` | `0` | `1` opens an OpenCV preview window on the backend machine (Esc closes it and stops detection). |
@@ -39,7 +49,10 @@ over the environment until `DELETE /api/settings/thresholds` resets them. See th
 
 Fixed values: frames are processed at 1024x768; the tracker matches within 35 px and
 keeps an object's ID through up to 3 missed frames; the live preview is encoded at most
-15 times a second; counts of a running run are saved to the database every 5 seconds.
+15 times a second; counts of a running run are saved to the database every 5 seconds;
+at most 4 MJPEG live views are served at once (more get `503` and poll frames instead);
+a live camera or network stream may fail up to 25 reads in a row (about a second)
+before the run ends as `INCOMPLETE` with "Camera stopped sending frames".
 
 ### Tuning the counting line
 

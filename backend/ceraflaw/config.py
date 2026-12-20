@@ -23,6 +23,11 @@ def _flag(name: str, default: str = "0") -> bool:
     return _env(name, default).strip().lower() in {"1", "true", "yes", "on"}
 
 
+def backup_dir_for(config: Config) -> Path:
+    """``CERAFLAW_BACKUP_DIR``, or ``backups/`` next to the database."""
+    return Path(config.backup_dir) if config.backup_dir else Path(config.db_path).parent / "backups"
+
+
 @dataclass(frozen=True)
 class Config:
     host: str = field(default_factory=lambda: _env("HOST", "127.0.0.1"))
@@ -69,6 +74,14 @@ class Config:
     api_key: str = field(default_factory=lambda: _env("API_KEY", ""))
     cors_origins: str = field(default_factory=lambda: _env("CORS_ORIGINS", "*"))
     allow_purge: bool = field(default_factory=lambda: _flag("ALLOW_PURGE"))
+    # backups (CF-2308): nightly at backup_time local time, kept backup_retention_days.
+    # Point backup_dir at another disk or a network share to survive a disk failure.
+    backup_enabled: bool = field(default_factory=lambda: _flag("BACKUP_ENABLED", "1"))
+    backup_dir: str = field(default_factory=lambda: _env("BACKUP_DIR", ""))
+    backup_time: str = field(default_factory=lambda: _env("BACKUP_TIME", "02:00"))
+    backup_retention_days: int = field(
+        default_factory=lambda: int(_env("BACKUP_RETENTION_DAYS", "30"))
+    )
     frame_width: int = 1024
     frame_height: int = 768
     # x position of the vertical counting line, and how close (px) a defect

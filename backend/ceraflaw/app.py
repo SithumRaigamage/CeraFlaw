@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import io
 import logging
+import sqlite3
 import tempfile
 import threading
 import time
@@ -24,8 +25,9 @@ from werkzeug.exceptions import HTTPException
 
 from . import __version__
 from .alerts import AlertRules
+from .backup import BackupInProgress, BackupManager, BackupScheduler, parse_backup_time
 from .batches import validate_batch_id
-from .config import BACKEND_DIR, Config
+from .config import BACKEND_DIR, Config, backup_dir_for
 from .db import STATUSES, Database
 from .detector import DefectCounter, PredictFn, inspect_image, load_classes, yolo_predictor
 from .quality import assess_photo
@@ -63,6 +65,10 @@ MODEL_DESCRIPTIONS: dict[str, str] = {
 THRESHOLDS_KEY = "thresholds"
 ALERTS_KEY = "alerts"
 MAX_PAGE = 1000
+# Each MJPEG viewer holds one of Waitress's 8 threads for as long as it watches; past this
+# many, new viewers get 503 and should poll /api/detection/frame, so API calls always have
+# threads left (start, stop and status must never queue behind live views).
+MAX_STREAM_CLIENTS = 4
 MAX_IMAGE_PIXELS = 40_000_000
 _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 ZERO_COUNTS = {"edge_chipping_count": 0, "surface_defect_count": 0, "line_crack_count": 0}
@@ -197,9 +203,7 @@ def _csv_cell(value: object) -> object:
     return value
 
 
-def decode_image_bytes(
-    raw: bytes, *, max_bytes: int | None = None
-) -> np.ndarray | None:
+def decode_image_bytes(raw: bytes, *, max_bytes: int | None = None) -> np.ndarray | None:
     """Decode JPEG, PNG or HEIC and apply EXIF orientation (rules V13, V22).
 
     ``max_bytes`` caps the decoded payload so a single request cannot force the
@@ -274,6 +278,17 @@ def create_app(
         image_dir = Path(db.path).parent / "images"
     image_dir.mkdir(parents=True, exist_ok=True)
 
+    # CF-2308: created here, started by __main__ (tests and imports never back up)
+    backup_dir = (
+        Path(tempfile.mkdtemp(prefix="ceraflaw-backups-"))
+        if db.path == ":memory:" and not config.backup_dir
+        else backup_dir_for(config)
+    )
+    backups = BackupManager(db, image_dir, backup_dir, config.backup_retention_days)
+    backup_scheduler = BackupScheduler(
+        backups, parse_backup_time(config.backup_time), config.timezone
+    )
+
     thresholds = ThresholdStore(config_thresholds(config))
     saved = db.get_setting(THRESHOLDS_KEY)
     if saved:
@@ -308,9 +323,8 @@ def create_app(
             "set CERAFLAW_API_KEY and use TLS for untrusted networks",
             config.host,
         )
-    if (
-        config.host not in {"127.0.0.1", "localhost", "::1"}
-        and (not config.cors_origins or config.cors_origins.strip() in {"", "*"})
+    if config.host not in {"127.0.0.1", "localhost", "::1"} and (
+        not config.cors_origins or config.cors_origins.strip() in {"", "*"}
     ):
         log.warning(
             "CORS is open to all origins on a non-localhost host %r; "
@@ -337,6 +351,7 @@ def create_app(
     run_lock = threading.RLock()
     state_lock = threading.Lock()
     predict_lock = threading.Lock()
+    stream_slots = threading.BoundedSemaphore(MAX_STREAM_CLIENTS)
 
     def error(message: str, status: int):
         return jsonify({"error": message}), status
@@ -607,25 +622,43 @@ def create_app(
 
     @app.get("/api/detection/stream")
     def api_stream():
+        if not stream_slots.acquire(blocking=False):
+            return error(
+                f"Too many live views (limit {MAX_STREAM_CLIENTS}); "
+                "poll /api/detection/frame instead",
+                503,
+            )
+        worker = active_worker
+        released = threading.Event()
+
+        def release_slot() -> None:
+            # WSGI close: runs when the run ends or the viewer disconnects, even before the
+            # first frame was sent (an unstarted generator never runs a finally block)
+            if not released.is_set():
+                released.set()
+                stream_slots.release()
+
         def frames() -> Iterator[bytes]:
             # send each frame once; wait on condition when supported instead of busy-polling
             last_id = -1
-            wait_fn = getattr(active_worker, "wait_for_frame", None)
-            while active_worker.running:
+            wait_fn = getattr(worker, "wait_for_frame", None)
+            while worker.running:
                 if wait_fn is not None:
                     frame_id, jpeg = wait_fn(last_id, timeout=0.5)
                     if jpeg and frame_id != last_id:
                         last_id = frame_id
                         yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpeg + b"\r\n"
                 else:
-                    frame_id = getattr(active_worker, "frame_id", None)
-                    jpeg = active_worker.latest_jpeg
+                    frame_id = getattr(worker, "frame_id", None)
+                    jpeg = worker.latest_jpeg
                     if jpeg and frame_id != last_id:
                         last_id = frame_id if frame_id is not None else last_id
                         yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpeg + b"\r\n"
                     time.sleep(0.03)
 
-        return Response(frames(), mimetype="multipart/x-mixed-replace; boundary=frame")
+        response = Response(frames(), mimetype="multipart/x-mixed-replace; boundary=frame")
+        response.call_on_close(release_slot)
+        return response
 
     @app.get("/api/detection/frame")
     def api_frame():
@@ -638,9 +671,7 @@ def create_app(
     def api_inspect_image():
         raw = _raw_image_from_request()
         frame = (
-            decode_image_bytes(raw, max_bytes=config.max_upload_mb * 1024 * 1024)
-            if raw
-            else None
+            decode_image_bytes(raw, max_bytes=config.max_upload_mb * 1024 * 1024) if raw else None
         )
         if frame is None:
             return error("A valid JPEG, PNG or HEIC image is required", 400)
@@ -1003,9 +1034,7 @@ def create_app(
         except ValueError as exc:
             return error(str(exc), 409)
         if row.get("batch_id") and not row.get("is_demo"):
-            db.evaluate_batch_alerts(
-                row["batch_id"], alert_rules.get(), station=row.get("station")
-            )
+            db.evaluate_batch_alerts(row["batch_id"], alert_rules.get(), station=row.get("station"))
         return jsonify(row)
 
     @app.post("/api/inspections/<int:inspection_id>/reopen")
@@ -1022,9 +1051,7 @@ def create_app(
         except ValueError as exc:
             return error(str(exc), 409)
         if row.get("batch_id") and not row.get("is_demo"):
-            db.evaluate_batch_alerts(
-                row["batch_id"], alert_rules.get(), station=row.get("station")
-            )
+            db.evaluate_batch_alerts(row["batch_id"], alert_rules.get(), station=row.get("station"))
         return jsonify(row)
 
     @app.delete("/api/inspections/<int:inspection_id>")
@@ -1041,9 +1068,7 @@ def create_app(
         except ValueError as exc:
             return error(str(exc), 409)
         if row.get("batch_id") and not row.get("is_demo"):
-            db.evaluate_batch_alerts(
-                row["batch_id"], alert_rules.get(), station=row.get("station")
-            )
+            db.evaluate_batch_alerts(row["batch_id"], alert_rules.get(), station=row.get("station"))
         return jsonify(row)
 
     @app.post("/api/inspections/<int:inspection_id>/restore")
@@ -1055,9 +1080,7 @@ def create_app(
         except ValueError as exc:
             return error(str(exc), 409)
         if row.get("batch_id") and not row.get("is_demo"):
-            db.evaluate_batch_alerts(
-                row["batch_id"], alert_rules.get(), station=row.get("station")
-            )
+            db.evaluate_batch_alerts(row["batch_id"], alert_rules.get(), station=row.get("station"))
         return jsonify(row)
 
     @app.post("/api/inspections/<int:inspection_id>/batch")
@@ -1231,6 +1254,52 @@ def create_app(
             return error(str(exc), 404)
         return "", 204
 
+    # ---- backups (CF-2308) -----------------------------------------------
+
+    @app.get("/api/backups")
+    def api_list_backups():
+        return jsonify(
+            {
+                "enabled": config.backup_enabled,
+                "schedule_time": config.backup_time,
+                "timezone": config.timezone,
+                "retention_days": backups.retention_days,
+                "next_run": (
+                    backup_scheduler.next_run().isoformat(timespec="seconds")
+                    if config.backup_enabled
+                    else None
+                ),
+                "running": backups.running,
+                "last_error": backups.last_error,
+                "backups": backups.list(),
+            }
+        )
+
+    @app.post("/api/backups")
+    def api_create_backup():
+        try:
+            entry = backups.create()
+        except BackupInProgress as exc:
+            return error(str(exc), 409)
+        except (OSError, sqlite3.Error) as exc:
+            log.exception("Backup failed")
+            return error(f"Backup failed: {exc}", 500)
+        return jsonify(entry), 201
+
+    @app.get("/api/backups/<name>")
+    def api_download_backup(name: str):
+        path = backups.path_for(name)
+        if path is None:
+            return error(f"Backup {name!r} not found", 404)
+        return send_file(path, mimetype="application/zip", as_attachment=True, download_name=name)
+
+    @app.post("/api/backups/<name>/verify")
+    def api_verify_backup(name: str):
+        try:
+            return jsonify(backups.verify(name))
+        except LookupError as exc:
+            return error(str(exc), 404)
+
     # ---- export and history protection (CF-2508) -------------------------
 
     def export_csv(rows: list[dict]) -> str:
@@ -1348,4 +1417,5 @@ def create_app(
     def legacy_counts():
         return jsonify(active_worker.counts)
 
+    app.extensions["ceraflaw"] = {"backups": backups, "backup_scheduler": backup_scheduler}
     return app

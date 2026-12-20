@@ -350,3 +350,24 @@ def test_concurrent_starts_create_one_run(worker, db):
         t.join()
     assert sorted(codes) == [201, 409, 409, 409]
     assert len(db.list_inspections()) == 1
+
+
+def test_live_view_clients_are_capped_and_slots_are_released(monkeypatch, db):
+    import ceraflaw.app as app_module
+
+    monkeypatch.setattr(app_module, "MAX_STREAM_CLIENTS", 1)
+    worker = FakeWorker()
+    worker.running = True
+    worker.latest_jpeg = b"\xff\xd8jpeg\xff\xd9"
+    client = create_app(Config(), worker=worker, db=db).test_client()
+
+    first = client.get("/api/detection/stream")
+    assert first.status_code == 200
+    busy = client.get("/api/detection/stream")
+    assert busy.status_code == 503 and "/api/detection/frame" in busy.json["error"]
+
+    # the viewer disconnects before any frame was sent: its slot must come back
+    first.close()
+    second = client.get("/api/detection/stream")
+    assert second.status_code == 200
+    second.close()

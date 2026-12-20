@@ -91,6 +91,7 @@ All backend settings are optional environment variables. See
 | `CERAFLAW_MAX_UPLOAD_MB` | `20` | Largest spot-check upload |
 | `CERAFLAW_LINE_X` / `CERAFLAW_LINE_OFFSET` | `512` / `15` | Counting line position and tolerance (px, on a 1024x768 frame) |
 | `CERAFLAW_SHOW_WINDOW` | `0` | `1` opens an OpenCV preview window |
+| `CERAFLAW_BACKUP_DIR` / `CERAFLAW_BACKUP_TIME` / `CERAFLAW_BACKUP_RETENTION_DAYS` | `data/backups` / `02:00` / `30` | Nightly backups (CF-2308); use a second disk or share |
 
 The app's backend address is set in **Settings** inside the app.
 
@@ -109,6 +110,8 @@ The app's backend address is set in **Settings** inside the app.
 | GET / POST | `/api/models` / `/api/models/select` | List or hot-swap YOLO weights |
 | GET / DELETE | `/api/history` | List or clear saved inspections |
 | GET | `/api/history/export` | Download production history as CSV |
+| GET / POST | `/api/backups` | List backups and the schedule, or make one now |
+| GET / POST | `/api/backups/{name}` / `.../verify` | Download or verify a backup |
 
 ## Models
 

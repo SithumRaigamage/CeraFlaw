@@ -174,8 +174,18 @@ by a `threading.Lock`. File databases use WAL journaling with `synchronous=NORMA
 
 ## Backup and restore
 
-Stop the backend, copy the `.db` file, start it again. To restore, stop the backend
-and replace the file. For a live backup use `sqlite3 ceraflaw.db ".backup backup.db"`.
+`ceraflaw.backup` (CF-2308, [ADR 0013](../architecture/adr/0013-backups.md)) makes the
+backups: `Database.backup_to` copies the database with SQLite's online backup API under
+the connection lock, so a backup is consistent even during a line run. The zip also
+holds `images/<id>.jpg` and `manifest.json` (app version, time, inspection count and a
+SHA-256 per file). The CLI opens the file read-only instead of through `Database`,
+because opening `Database` marks running runs `incomplete`.
+
+Restore runs offline only (`python -m ceraflaw.backup restore FILE --yes`, backend
+stopped). It renames the current files to `*.pre-restore-<time>`, unpacks the backup
+and rewrites `image_path` to the local image folder. The restored database is migrated
+on the next start like any older file. The procedure is in
+[deployment](../operations/deployment.md#backup-and-restore).
 
 ## Inspecting data
 

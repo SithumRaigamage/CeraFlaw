@@ -18,7 +18,7 @@ keep the default `CERAFLAW_HOST=127.0.0.1` unless the network is trusted.
 | POST | `/api/detection/stop` | 200 Status with final counts and `verdict` (`INCOMPLETE` if the worker failed or zero frames ran) | 409 not running |
 | GET | `/api/detection/status` | 200 Status with `live_verdict` and `alert` | |
 | GET | `/api/detection/frame` | 200 JPEG | 404 no frame yet |
-| GET | `/api/detection/stream` | 200 MJPEG stream | |
+| GET | `/api/detection/stream` | 200 MJPEG stream | 503 when 4 live views are already open (poll `/api/detection/frame` instead) |
 | GET | `/api/analytics/summary` | 200 KPI summary: PASS, open REVIEW, FAIL, INCOMPLETE, running; pass rate = PASS / (PASS + FAIL); `include_demo=true` shows demo rows | |
 | GET | `/api/models` | 200 list of available `.pt` weights | |
 | POST | `/api/models/select` | 200 `{"active_model": "..."}` | 400 missing model, 404 not found, 409 running |
@@ -48,6 +48,10 @@ keep the default `CERAFLAW_HOST=127.0.0.1` unless the network is trusted.
 | DELETE | `/api/notes/{note_id}` | 204 | 404 |
 | GET | `/api/history/export` | 200 `text/csv` attachment; query `batch_id`, `verdict`, `include_demo`, `include_deleted` | |
 | DELETE | `/api/history` | 200 `{"exported", "deleted"}` after a CSV export; only with `CERAFLAW_ALLOW_PURGE=true` | 403 disabled |
+| GET | `/api/backups` | 200 BackupStatus: schedule, retention, `next_run`, `running`, `last_error` and `backups` newest first | |
+| POST | `/api/backups` | 201 Backup entry, made now (database copy, evidence images, manifest) | 409 a backup is already running, 500 backup failed (disk, share) |
+| GET | `/api/backups/{name}` | 200 `application/zip` attachment, for copying off the station | 404 unknown name |
+| POST | `/api/backups/{name}/verify` | 200 `{"name", "ok", "problems", "inspections", "images", "created_at"}` | 404 unknown name |
 | POST | `/` (form `start=1`) | 200 Status | Deprecated |
 | GET | `/?stop=1` | 200 Status | Deprecated |
 | GET | `/get_counts` | 200 Counts | Deprecated |
@@ -174,6 +178,40 @@ rule version: `2026.12-2`.
 }
 ```
 
+**BackupStatus** (`GET /api/backups`)
+
+```json
+{
+  "enabled": true,
+  "schedule_time": "02:00",
+  "timezone": "Asia/Colombo",
+  "retention_days": 30,
+  "next_run": "2026-12-20T20:30:00+00:00",
+  "running": false,
+  "last_error": null,
+  "backups": [
+    {
+      "name": "ceraflaw-backup-20261219T203000Z.zip",
+      "size_bytes": 1835008,
+      "created_at": "2026-12-19T20:30:00+00:00",
+      "inspections": 412,
+      "images": 96,
+      "app_version": "1.0.0",
+      "readable": true
+    }
+  ]
+}
+```
+
+A backup is a zip with `ceraflaw.db` (a consistent online copy), `images/<id>.jpg` and
+`manifest.json` with SHA-256 checksums. Backups run nightly at `CERAFLAW_BACKUP_TIME` in
+`CERAFLAW_TIMEZONE`, and again right after start-up if the station was off at that time.
+Ones older than `CERAFLAW_BACKUP_RETENTION_DAYS` are deleted, but the newest is always
+kept. There is no restore endpoint: restoring replaces the live database, so it is done
+with the backend stopped (`python -m ceraflaw.backup restore FILE --yes`, see
+[deployment](../operations/deployment.md#backup-and-restore)). Backups hold every
+record, so protect the download with `CERAFLAW_API_KEY` on any shared network.
+
 **RETAKE result** (spot-check, nothing saved)
 
 ```json
@@ -208,6 +246,8 @@ curl -X POST http://127.0.0.1:5000/api/inspections/12/resolve \
   -d '{"verdict":"PASS","reason":"Glaze vein, not a crack","resolved_by":"Ana"}'
 curl http://127.0.0.1:5000/api/batches/TEST-1
 curl 'http://127.0.0.1:5000/api/handoff?at=2026-12-19T15:00:00Z'
+curl -X POST http://127.0.0.1:5000/api/backups
+curl -OJ http://127.0.0.1:5000/api/backups/ceraflaw-backup-20261220T020000Z.zip
 ```
 
 When `CERAFLAW_API_KEY` is set, add `-H 'X-API-Key: <key>'` to every `/api/*` request.
