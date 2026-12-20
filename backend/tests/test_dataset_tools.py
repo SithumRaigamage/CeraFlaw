@@ -263,3 +263,151 @@ def test_collect_patches_label_is_the_defect_not_the_margin(tmp_path):
     fx1, fy1, fx2, fy2 = patch.inner
     assert (fx2 - fx1) * pw == pytest.approx(4, abs=1)
     assert (fy2 - fy1) * ph == pytest.approx(100, abs=1)
+
+
+# ---------------------------------------------------------------- splits
+
+
+def make_split_dataset(root: Path) -> None:
+    """60/20/20 by tile; each split is a quarter clean and a quarter of each class."""
+    seed = 100
+    for split, n in (("train", 12), ("val", 4), ("test", 4)):
+        for i in range(n):
+            seed += 1
+            label = f"{i % 4 - 1} 0.5 0.5 0.2 0.2" if i % 4 else ""
+            add_sample(root, split, f"{split}_{i}", seed, label)
+
+
+def test_verify_splits_clean_dataset_has_no_errors(tmp_path):
+    make_split_dataset(tmp_path)
+    report = dt.verify_splits(tmp_path, CLASSES, tolerance=0.2)
+    assert report.tiles == {"train": 12, "val": 4, "test": 4}
+    assert not report.errors
+    assert dt.main(["splits", str(tmp_path), "--tolerance", "0.5"]) == 0
+
+
+def test_verify_splits_flags_missing_split_class_and_ratio(tmp_path):
+    for i in range(6):
+        add_sample(tmp_path, "train", f"t{i}", i + 1, "0 0.5 0.5 0.2 0.2")
+    add_sample(tmp_path, "val", "v0", 50, "0 0.5 0.5 0.2 0.2")
+    add_sample(tmp_path, "loose", "x", 60, "")  # outside any split folder
+    report = dt.verify_splits(tmp_path, CLASSES)
+    codes = {(i.code, i.path) for i in report.issues}
+    assert ("missing-split", "test") in codes
+    assert any(i.code == "no-split" for i in report.errors)
+    assert any(i.code == "class-missing" and "surface-defect" in i.detail for i in report.errors)
+    assert any(i.code == "split-ratio" and i.path == "train" for i in report.warnings)
+
+
+def test_verify_splits_flags_unstratified_and_tile_leak(tmp_path):
+    make_split_dataset(tmp_path)
+    for i in range(3):  # val becomes mostly line/crack
+        add_sample(tmp_path, "val", f"extra{i}", 300 + i, "2 0.5 0.5 0.2 0.2")
+    add_sample(tmp_path, "test", "T9_b", 400, "1 0.5 0.5 0.2 0.2")
+    add_sample(tmp_path, "train", "T9_a", 401, "1 0.5 0.5 0.2 0.2")
+    report = dt.verify_splits(tmp_path, CLASSES, group_regex=r"^(?P<tile>T\d+)_", tolerance=0.1)
+    assert any(i.code == "not-stratified" and "line/crack" in i.detail for i in report.warnings)
+    assert any(i.code == "leak-tile" and i.path == "T9" for i in report.errors)
+
+
+def test_verify_splits_catches_augmented_copies_in_eval(tmp_path):
+    make_split_dataset(tmp_path)
+    add_sample(tmp_path, "test", "train_1_glare", 500, "1 0.5 0.5 0.2 0.2")
+    assert any(i.code == "looks-augmented" for i in dt.verify_splits(tmp_path, CLASSES).warnings)
+    manifest = tmp_path / "augment_manifest.csv"
+    manifest.write_text(
+        "image,source,op\ntrain_1_glare.jpg,train_1.jpg,glare\nx_blur.jpg,val_1.jpg,blur\n"
+    )
+    codes = {i.code for i in dt.verify_splits(tmp_path, CLASSES, augment_manifest=manifest).errors}
+    assert {"augmented-in-eval", "augment-source-leak"} <= codes
+
+
+def test_splits_freeze_then_detect_changes(tmp_path):
+    make_split_dataset(tmp_path)
+    sums = tmp_path / "test.sha256"
+    assert dt.main(["splits", str(tmp_path), "--tolerance", "0.5", "--freeze", str(sums)]) == 0
+    assert len(sums.read_text().splitlines()) == 8  # 4 images + 4 labels
+    assert not dt.verify_splits(tmp_path, CLASSES, tolerance=0.5, frozen=sums).errors
+
+    (tmp_path / "labels" / "test" / "test_1.txt").write_text("2 0.4 0.4 0.1 0.1\n")
+    add_sample(tmp_path, "test", "new", 900, "")
+    report = dt.verify_splits(tmp_path, CLASSES, tolerance=0.5, frozen=sums)
+    changed = {i.detail for i in report.errors if i.code == "frozen-test-changed"}
+    assert changed == {"content changed since freezing", "added to the frozen test split"}
+    assert dt.main(["splits", str(tmp_path), "--tolerance", "0.5", "--frozen", str(sums)]) == 1
+
+
+# ---------------------------------------------------------------- imbalance warnings
+
+
+def test_balance_warns_about_imbalance_in_every_split_and_small_boxes(tmp_path):
+    for i in range(8):
+        add_sample(tmp_path, "train", f"e{i}", i + 1, "0 0.5 0.5 0.3 0.3")
+    add_sample(tmp_path, "train", "s0", 20, "1 0.5 0.5 0.01 0.01")
+    add_sample(tmp_path, "val", "v0", 30, "0 0.5 0.5 0.3 0.3\n0 0.2 0.2 0.3 0.3")
+    add_sample(tmp_path, "val", "v1", 31, "0 0.6 0.6 0.3 0.3\n1 0.2 0.8 0.1 0.1")
+    report = dt.balance_dataset(tmp_path, CLASSES, min_train_instances=0, max_imbalance=1.5)
+    text = "\n".join(report.warnings)
+    assert "train: surface-defect has 1 instances, 8.0x fewer than edge-chipping" in text
+    assert "augment --balance (repeat factor ~x8)" in text
+    assert "train: no line/crack instances" in text
+    assert "val: surface-defect has 1 instances, 3.0x fewer" in text
+    assert "never augment val/test" in text
+    assert "100% of surface-defect boxes are small" in text
+
+
+# ---------------------------------------------------------------- balanced augment
+
+
+def make_imbalanced_folder(root: Path) -> tuple[Path, Path]:
+    images, labels = root / "images", root / "labels"
+    images.mkdir()
+    labels.mkdir()
+    rows = {f"e{i}": "0 0.05 0.5 0.08 0.2" for i in range(6)}
+    rows.update({"s0": "1 0.5 0.5 0.2 0.2", "s1": "1 0.4 0.4 0.2 0.2", "c0": ""})
+    rows["l0"] = "2 0.5 0.5 0.03 0.5"
+    for seed, (name, label) in enumerate(rows.items()):
+        cv2.imwrite(str(images / f"{name}.jpg"), tile_image(seed, (200, 200)))
+        (labels / f"{name}.txt").write_text(label)
+    return images, labels
+
+
+def test_balance_plan_gives_rare_classes_more_copies(tmp_path):
+    images, labels = make_imbalanced_folder(tmp_path)
+    plan = dt.balance_plan(images, labels, 3, max_copies=4)
+    assert plan["e0.jpg"] == 0 and plan["c0.jpg"] == 0  # majority class and clean tile
+    assert plan["s0.jpg"] == 2  # 6 / 2 = x3 -> 2 extra
+    assert plan["l0.jpg"] == 4  # 6 / 1 = x6, capped at 4
+    assert dt.balance_plan(images, labels, 3, max_copies=10)["l0.jpg"] == 5
+
+
+def test_augment_balance_only_oversamples_rare_images(tmp_path):
+    images, labels = make_imbalanced_folder(tmp_path)
+    out = tmp_path / "out"
+    count = dt.augment_folder(
+        images,
+        labels,
+        out,
+        ops=("glare", "flip", "copypaste"),
+        classes=CLASSES,
+        seed=3,
+        balance=True,
+    )
+    assert count == 2 + 2 + 4
+    with (out / "augment_manifest.csv").open() as fh:
+        rows = list(csv.DictReader(fh))
+    assert {r["source"] for r in rows} == {"s0.jpg", "s1.jpg", "l0.jpg"}
+    assert all(r["image"].split("_")[1].startswith("bal") for r in rows)
+    assert dt.AUGMENTED_NAME.search(Path(rows[0]["image"]).stem)
+
+
+def test_copypaste_weights_pick_the_weighted_patch():
+    import random
+
+    img = tile_image(4, (300, 400))
+    common = dt.DefectPatch(1, np.zeros((20, 20, 3), np.uint8), "a.jpg")
+    rare = dt.DefectPatch(2, np.zeros((20, 20, 3), np.uint8), "b.jpg")
+    _, boxes = dt.aug_copypaste(
+        img, [], [common, rare], random.Random(0), max_paste=3, weights=[0.0, 1.0]
+    )
+    assert boxes and all(b.cls == 2 for b in boxes)
