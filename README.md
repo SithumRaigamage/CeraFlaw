@@ -1,11 +1,16 @@
 # CeraFlaw
 
 [![CI](https://github.com/SithumRaigamage/CeraFlaw/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/SithumRaigamage/CeraFlaw/actions/workflows/ci.yml)
+[![Website](https://img.shields.io/badge/website-CeraFlaw-24466E)](https://sithumraigamage.github.io/CeraFlaw-Website/)
 
 AI visual inspection for ceramic tiles. A camera watches tiles pass a counting
 line, a YOLO model detects **edge chipping**, **surface defects** and
 **line/cracks**, and each defect is counted once per batch. Operators run
 inspections and review production history from a desktop app.
+
+Website: <https://sithumraigamage.github.io/CeraFlaw-Website/>. The marketing site's
+source is the sibling repository `../CeraFlaw-Website`
+([SithumRaigamage/CeraFlaw-Website](https://github.com/SithumRaigamage/CeraFlaw-Website)).
 
 ## How it works
 
