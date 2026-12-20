@@ -7,19 +7,24 @@ All notable changes to CeraFlaw are recorded here. The format follows
 ## [Unreleased]
 
 ### Summary
-- Backups (CF-2308): nightly zip backups of the database and evidence images, list,
-  create, download and verify through `/api/backups`, and an offline CLI restore.
-- Reliability: a live camera that stops sending frames now ends the run as INCOMPLETE,
-  not as a finished run; live views are capped so they cannot starve the API.
-- Final QA pass: backend (ruff + 160 tests) and frontend (format + analyze + 184 tests) green;
-  real YOLO smoke check on `frontend/assets/marbletile.jpeg` runs and returns PASS.
-- Security hardening: OPTIONS preflight exempt from API key, model-name/path traversal
-  guards, image payload size cap, secure storage for the station API key, updated docs.
-- App/API polish: alerts filtering and paging, history CSV export filters, offline/LAN
-  recovery flows, settings and notes tests.
-- Security review (STRIDE): API key on every route with brute-force lockout, local-only
-  CORS by default, DNS-rebinding guard, safer image decoding, Android LAN and backup
-  settings, macOS picker entitlement.
+- **Backups (CF-2308):** nightly zip backups of the database and evidence images, with
+  list, create, download and verify through `/api/backups`, a Backups screen in the app,
+  and an offline CLI restore that keeps the previous files.
+- **Reliability:** a live camera that stops sending frames ends the run as INCOMPLETE
+  instead of a finished run; at most 4 live views at once, so viewers cannot starve the API.
+- **Security review (STRIDE):** API key on every route with brute-force lockout,
+  local-only CORS by default (**upgrade note** under Security), DNS-rebinding guard, safer
+  image decoding, Android LAN/backup settings and the macOS photo-picker entitlement.
+- **ML tooling:** dataset split verification and freezing, class-imbalance warnings,
+  balanced augmentation, and Core ML / LiteRT export with parity checks.
+- **App and API polish:** alert filtering and paging, history CSV export filters,
+  offline and LAN recovery flows.
+- **Verified for this release:** backend ruff clean and 222 tests passing; frontend
+  `dart format` clean, `flutter analyze` clean and 209 tests passing; real YOLO on
+  `frontend/assets/marbletile.jpeg` returns PASS in 16.5 ms median (`model_n`), and a
+  live run on the sample video counts 1 line/crack and ends as REVIEW.
+- **Known issue:** the bundled sample tile is refused as RETAKE ("over-exposed") by the
+  photo quality gate, so **Try Sample Tile** shows RETAKE instead of a verdict.
 
 ### Added
 - Backups (CF-2308, ADR 0013): the backend backs up the database and evidence images
