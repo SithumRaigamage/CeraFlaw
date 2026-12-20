@@ -172,3 +172,11 @@ def test_network_streams_count_as_live_sources():
 
     assert is_live_source(0) and is_live_source("rtsp://cam/1") and is_live_source("http://x/v")
     assert not is_live_source("tests/data/sample.mp4")
+    assert is_live_source("RTSP://cam/2") and is_live_source("udp://239.0.0.1:1234")
+
+
+def test_file_urls_are_recordings_not_live_cameras():
+    from ceraflaw.worker import is_live_source
+
+    assert not is_live_source("file:///srv/clips/line3.mp4")
+    assert not is_live_source("C:\\clips\\line3.mp4")

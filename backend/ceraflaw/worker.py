@@ -18,9 +18,18 @@ ZERO_COUNTS = {"edge_chipping_count": 0, "surface_defect_count": 0, "line_crack_
 CAMERA_LOST = "Camera stopped sending frames"
 
 
+LIVE_SCHEMES = ("rtsp", "rtsps", "rtmp", "http", "https", "udp", "tcp", "srt")
+
+
 def is_live_source(source: int | str) -> bool:
-    """A camera index or a network stream, as opposed to a recorded video file."""
-    return isinstance(source, int) or "://" in str(source)
+    """A camera index or a network stream, as opposed to a recorded video file.
+
+    ``file://`` URLs are recordings: they end, and must not be retried as a lost camera.
+    """
+    if isinstance(source, int):
+        return True
+    scheme, sep, _ = str(source).partition("://")
+    return bool(sep) and scheme.lower() in LIVE_SCHEMES
 
 
 ProgressFn = Callable[[dict[str, int]], None]

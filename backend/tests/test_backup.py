@@ -379,3 +379,33 @@ def test_disabled_backups_report_no_next_run(tmp_path):
 def test_bad_backup_time_stops_start_up(tmp_path):
     with pytest.raises(ValueError, match="BACKUP_TIME"):
         create_app(Config(backup_time="25:00"), db=Database(":memory:"), worker=object())
+
+
+def test_create_verify_and_restore_close_every_sqlite_handle(station, tmp_path, monkeypatch):
+    # Windows cannot delete a temp folder while a SQLite handle is open in it, so a
+    # connection left open by ``with sqlite3.connect(...)`` broke create and verify there
+    opened: list = []
+    real_connect = sqlite3.connect
+
+    class Tracked(sqlite3.Connection):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.was_closed = False
+            opened.append(self)
+
+        def close(self):
+            self.was_closed = True
+            super().close()
+
+    def connect(*args, **kwargs):
+        return real_connect(*args, factory=Tracked, **kwargs)
+
+    monkeypatch.setattr(bk.sqlite3, "connect", connect)
+    db, images, _ = station
+    manager = manager_for(station)
+    name = manager.create()["name"]
+    assert manager.verify(name)["ok"]
+    db.close()
+    bk.restore_archive(manager.backup_dir / name, tmp_path / "data" / "ceraflaw.db", images)
+    # the station's Database opened its connection before the patch, so is not counted
+    assert opened and all(c.was_closed for c in opened), [c.was_closed for c in opened]

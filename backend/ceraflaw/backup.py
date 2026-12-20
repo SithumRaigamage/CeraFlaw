@@ -32,7 +32,8 @@ import sys
 import tempfile
 import threading
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
@@ -65,10 +66,25 @@ class SqliteFile:
             raise FileNotFoundError(f"No database at {self.path}")
         src = sqlite3.connect(f"file:{self.path}?mode=ro", uri=True)
         try:
-            with sqlite3.connect(dest) as out:
+            with _connect(dest) as out:
                 src.backup(out)
         finally:
             src.close()
+
+
+@contextmanager
+def _connect(path: Path | str) -> Iterator[sqlite3.Connection]:
+    """Open SQLite, commit on success, and always close.
+
+    ``with sqlite3.connect(...)`` only commits; the open handle then stops Windows from
+    deleting the temporary folder (``PermissionError``), which broke create and verify.
+    """
+    conn = sqlite3.connect(str(path))
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 class BackupInProgress(RuntimeError):
@@ -204,7 +220,7 @@ class BackupManager:
             tmp_dir = Path(tmp)
             db_copy = tmp_dir / DB_MEMBER
             self.db.backup_to(db_copy)
-            with sqlite3.connect(db_copy) as conn:
+            with _connect(db_copy) as conn:
                 inspections = conn.execute("SELECT COUNT(*) FROM inspections").fetchone()[0]
             images = (
                 sorted(p for p in self.image_dir.glob("*.jpg") if p.is_file())
@@ -321,7 +337,7 @@ def verify_archive(path: Path) -> dict:
             if DB_MEMBER in members:
                 with tempfile.TemporaryDirectory() as tmp:
                     db_path = Path(zf.extract(DB_MEMBER, tmp))
-                    with sqlite3.connect(db_path) as conn:
+                    with _connect(db_path) as conn:
                         check = conn.execute("PRAGMA integrity_check").fetchone()[0]
                         rows = conn.execute("SELECT COUNT(*) FROM inspections").fetchone()[0]
                     if check != "ok":
@@ -377,7 +393,7 @@ def restore_archive(archive: Path, db_path: Path, image_dir: Path, clock: Clock 
             with zf.open(member) as src, (image_dir / name).open("wb") as dst:
                 shutil.copyfileobj(src, dst)
     # evidence paths are absolute; point them at this machine's image folder
-    with sqlite3.connect(db_path) as conn:
+    with _connect(db_path) as conn:
         rows = conn.execute(
             "SELECT id, image_path FROM inspections WHERE image_path IS NOT NULL"
         ).fetchall()
