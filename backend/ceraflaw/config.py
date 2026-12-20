@@ -72,7 +72,8 @@ class Config:
     )
     batch_pattern: str = field(default_factory=lambda: _env("BATCH_PATTERN", ""))
     api_key: str = field(default_factory=lambda: _env("API_KEY", ""))
-    cors_origins: str = field(default_factory=lambda: _env("CORS_ORIGINS", "*"))
+    # empty: only http(s)://localhost / 127.0.0.1 / [::1] on any port; "*" allows any origin
+    cors_origins: str = field(default_factory=lambda: _env("CORS_ORIGINS", ""))
     allow_purge: bool = field(default_factory=lambda: _flag("ALLOW_PURGE"))
     # backups (CF-2308): nightly at backup_time local time, kept backup_retention_days.
     # Point backup_dir at another disk or a network share to survive a disk failure.

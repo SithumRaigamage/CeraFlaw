@@ -17,6 +17,9 @@ All notable changes to CeraFlaw are recorded here. The format follows
   guards, image payload size cap, secure storage for the station API key, updated docs.
 - App/API polish: alerts filtering and paging, history CSV export filters, offline/LAN
   recovery flows, settings and notes tests.
+- Security review (STRIDE): API key on every route with brute-force lockout, local-only
+  CORS by default, DNS-rebinding guard, safer image decoding, Android LAN and backup
+  settings, macOS picker entitlement.
 
 ### Added
 - Backups (CF-2308, ADR 0013): the backend backs up the database and evidence images
@@ -178,6 +181,25 @@ All notable changes to CeraFlaw are recorded here. The format follows
   48 dp target with a short label on phones; the More screen no longer overflows on phones.
 - `CLAUDE.md` describes the mobile, desktop and web direction, work areas, and the
   schema, security and model-card docs that must stay in sync.
+
+### Security
+- The API key now protects every route but `/api/health`: the deprecated `/` and
+  `/get_counts`, which start and stop runs, no longer bypass it. A key with non-ASCII
+  characters is compared as UTF-8 bytes, so a wrong one is a `401`, not a `500`.
+- Ten wrong API keys from one address within 60 seconds lock that address out with
+  `429` and `Retry-After` until the window passes; wrong keys are logged without the key.
+- CORS now defaults to pages served from the station itself (`localhost`, `127.0.0.1`,
+  `[::1]`, any port) instead of every site. **Upgrade note:** a web build served from
+  another machine needs its origin in `CERAFLAW_CORS_ORIGINS` (or `*`). Desktop and
+  mobile apps are unaffected.
+- On the default loopback bind, requests whose `Host` is a domain name other than
+  `localhost` get `403` (DNS-rebinding guard).
+- An image Pillow refuses (decompression bomb, corrupt data) is no longer decoded by
+  the OpenCV fallback, which could allocate several GB.
+- Android release builds can reach the station over LAN HTTP (network security config,
+  system CAs only) and keep the API key out of cloud backups (`allowBackup="false"`).
+  The macOS sandbox gains read-only access to files the operator picks, which the photo
+  picker needs. A test now pins the platform permission settings.
 
 ### Fixed
 - A live camera or network stream that stops sending frames no longer ends the run as if

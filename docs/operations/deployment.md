@@ -73,8 +73,13 @@ docker run -d --name ceraflaw --restart unless-stopped \
 
 Set `CERAFLAW_HOST=0.0.0.0` on the backend, open the port in its firewall for the app
 machine only, and enter `http://<backend-ip>:5000` in the app's Settings. Set
-`CERAFLAW_API_KEY` (and enter it in the app) and `CERAFLAW_CORS_ORIGINS`, and only do
-this on a trusted, isolated network: there is no TLS yet (CF-2201).
+`CERAFLAW_API_KEY` (and enter it in the app), plus `CERAFLAW_CORS_ORIGINS` if a web build
+is served from another machine, and only do this on a trusted, isolated network: there
+is no TLS yet (CF-2201).
+
+On the default loopback bind the backend answers `403 Host not allowed` to requests
+whose `Host` header is a domain name other than `localhost` (a DNS-rebinding guard).
+Use `localhost` or an IP address in URLs there; on a `0.0.0.0` bind any name works.
 
 ## Backup and restore
 
