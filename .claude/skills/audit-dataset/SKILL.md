@@ -9,6 +9,13 @@ The dataset is not stored in this repository. Ask where it is (path or Roboflow 
 Hugging Face export) and work on a copy. Expect Ultralytics YOLO format: `data.yaml`,
 `images/{train,val,test}`, `labels/{train,val,test}` with one `class cx cy w h` line per box.
 
+Most checks below are scripted in `backend/scripts/dataset_tools.py` (run from
+`backend/` with `PYTHONPATH=.`; commands in `docs/ml/dataset-card.md`): `validate` (label
+quality, leakage), `splits` (split ratios, stratification, classes per split, augmented
+copies in val/test, `--freeze` / `--frozen` test checksums), `balance` (counts and
+imbalance warnings) and `augment --balance` (oversample rare classes on train). Run them
+before writing ad-hoc scripts.
+
 1. **Class map.** Check `names` in `data.yaml` matches `backend/models/classes.txt` line
    by line (0 `edge-chipping`, 1 `surface-defect`, 2 `line/crack`). A mismatch silently
    breaks counting.

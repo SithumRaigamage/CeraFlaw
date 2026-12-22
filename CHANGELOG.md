@@ -7,6 +7,12 @@ All notable changes to CeraFlaw are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- ML tooling: `dataset_tools.py splits` checks the train/val/test split by tile (ratios,
+  stratification, every class in every split, augmented copies kept out of val/test) and
+  freezes the test split with SHA-256 checksums. `balance` now warns about class imbalance
+  in every split and about small-box-heavy classes. `augment --balance` oversamples rare
+  classes using repeat factors. New `scripts/export_model.py` plans and runs Core ML (iOS)
+  and LiteRT (Android) exports and checks parity against the source model.
 - One verdict engine, `backend/ceraflaw/verdict.py` (ADR 0010, CF-2501): spot-checks
   and line runs share the PASS / REVIEW / FAIL rules, overlapping boxes are merged, and
   every record stores its AI verdict, rule version, thresholds, model name and SHA-256.

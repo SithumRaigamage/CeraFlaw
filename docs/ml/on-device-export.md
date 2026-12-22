@@ -23,6 +23,10 @@ export with.
 - Prefer **YOLO26** for phones. Its NMS-free head (`nms=False`) gives final boxes
   straight from the model, so the app needs no NMS code. YOLO11 and YOLOv8 still need NMS.
 
+`backend/scripts/export_model.py` wraps the commands below: `plan` prints them, `export`
+runs them (class-name check, rename, SHA-256), and `parity` applies the limits in the
+parity check. Run it from `backend/` with `PYTHONPATH=.`.
+
 ## Licence first
 
 Ultralytics, and weights trained with it, are AGPL-3.0. Bundling a model in a
@@ -79,7 +83,9 @@ yolo export model=best.pt format=litert quantize=8 data=/data/ceraflaw-ds-v2/cer
 
 - Files: `best.tflite` (FP32), `best_w8a32.tflite`, `best_int8.tflite`. Rename them with
   the model version.
-- `nms=True` is not supported for LiteRT. With full INT8 (`quantize=8`), the NMS-free
+- `nms=True` is not supported for LiteRT. Ultralytics 8.4.247 does not list `nms` among
+  the LiteRT export arguments at all, so `export_model.py` leaves it out. If your version
+  rejects `nms=False` in the commands above, drop it. With full INT8 (`quantize=8`), the NMS-free
   branch is turned off, so the app must run NMS itself.
 - Input layout changed: LiteRT exports take **NCHW float32 in 0 to 1**, while older
   TFLite exports took NHWC. Check this in any native preprocessing code.
@@ -96,7 +102,7 @@ the **frozen test split** against the source `best.pt`:
 ```bash
 # 1. Predictions from each export (Core ML predict needs macOS).
 yolo predict model=ceraflaw-det-v2.1-int8.mlpackage source=/data/ceraflaw-ds-v2/images/test \
-    conf=0.001 save_txt=True save_conf=True project=runs/parity name=coreml_int8
+    conf=0.001 save_txt=True save_conf=True project=runs/parity name=coreml_int8 exist_ok=True
 
 # 2. Same per-tile scoring as the .pt model (from backend/, PYTHONPATH=.)
 python scripts/evaluate_per_tile.py /data/ceraflaw-ds-v2 --split test \
