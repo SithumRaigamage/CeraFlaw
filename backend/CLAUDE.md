@@ -13,6 +13,7 @@ Python 3.11+, Flask 3 served by Waitress, Ultralytics YOLO, OpenCV, SQLite.
 | `ceraflaw/detector.py` | `DefectCounter.process_frame`: resize to 1024x768, map class names via `DEFECT_TYPES`, per-type `Tracker`, count near `line_x`. `yolo_predictor` wraps YOLO (lazy import). |
 | `ceraflaw/verdict.py` | The only place verdicts are computed (ADR 0010): `Thresholds`, `spot_check_verdict`, `line_run_verdict`, `merge_overlaps`, `severity`. Changing a rule means bumping `RULE_VERSION` and a row in `tests/test_verdict.py`. |
 | `ceraflaw/tracker.py` | Nearest-centroid tracker, 35 px match distance, keeps IDs through 3 missed frames. |
+| `ceraflaw/backup.py` | CF-2308 / ADR 0013: `BackupManager` (zip of `Database.backup_to` copy + images + SHA-256 manifest, retention), `BackupScheduler` (nightly, catches up), `verify_archive`, offline `restore_archive`, CLI `python -m ceraflaw.backup`. Started by `__main__`, never by `create_app`. |
 | `ceraflaw/db.py` | `Database`: `inspections` and `settings` tables, one connection, `threading.Lock`, column-guarded migrations, marks `running` rows `incomplete` on open. |
 
 ## Conventions

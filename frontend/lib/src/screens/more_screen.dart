@@ -5,6 +5,7 @@ import '../app_scope.dart';
 import '../models/analytics_summary.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand_mark.dart';
+import 'backups_screen.dart';
 import 'manual_screen.dart';
 import 'notes_screen.dart';
 import 'settings_screen.dart';
@@ -196,6 +197,15 @@ class _MoreScreenState extends State<MoreScreen> {
                     subtitle: const Text('Setup guide & defect reference'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => _open(context, const ManualScreen()),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    key: const ValueKey('open-backups'),
+                    leading: const Icon(Icons.backup_outlined),
+                    title: const Text('Backups'),
+                    subtitle: const Text('Nightly copies of history & photos'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _open(context, const BackupsScreen()),
                   ),
                 ],
               ),

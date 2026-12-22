@@ -650,6 +650,19 @@ class Database:
         with self._lock, self._conn:
             self._conn.execute("DELETE FROM inspections")
 
+    def backup_to(self, dest: Path | str) -> None:
+        """Write a consistent copy of the database to ``dest`` (SQLite online backup).
+
+        Holds the lock only while pages are copied, so writes wait briefly but never see
+        a half-finished backup.
+        """
+        out = sqlite3.connect(str(dest))
+        try:
+            with self._lock:
+                self._conn.backup(out)
+        finally:
+            out.close()
+
     # ---- reads -----------------------------------------------------------
 
     def get_inspection(self, inspection_id: int) -> dict | None:

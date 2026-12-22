@@ -24,6 +24,7 @@ tags:
   - name: batches
   - name: handoff
   - name: notes
+  - name: backups
   - name: legacy
     description: Routes used by app versions before 1.0. Deprecated; will be removed in 2.0.
 paths:
@@ -131,7 +132,7 @@ paths:
     get:
       tags: [detection]
       summary: Live MJPEG stream
-      description: Multipart stream of JPEG frames, each new frame sent once, at most about 15 per second (preview frames are rate-limited in the worker). The response ends when detection stops. Each open stream holds one server thread. Open it in a browser or an `<img>` tag.
+      description: Multipart stream of JPEG frames, each new frame sent once, at most about 15 per second (preview frames are rate-limited in the worker). The response ends when detection stops. Each open stream holds one server thread, so at most 4 streams are served at once; more get 503 and should poll /api/detection/frame. Open it in a browser or an `<img>` tag.
       operationId: getStream
       responses:
         "200":
@@ -139,6 +140,7 @@ paths:
           content:
             multipart/x-mixed-replace; boundary=frame:
               schema: { type: string, format: binary }
+        "503": { $ref: "#/components/responses/Error" }
   /api/inspect/image:
     post:
       tags: [spot-check]
@@ -420,6 +422,32 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Inspection" }
         "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [history]
+      summary: Soft delete one inspection
+      description: Moves the record to Deleted items for 30 days. It is hidden from history, KPIs, batches and exports. Restore with POST /api/inspections/{id}/restore.
+      operationId: deleteInspection
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, deleted_by]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+                deleted_by: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "200":
+          description: The soft-deleted inspection, with `deleted_at` set.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Inspection" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error", description: Already deleted. }
   /api/inspections/{id}/resolve:
     post:
       tags: [history]
@@ -536,33 +564,6 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
-  /api/inspections/{id}:
-    delete:
-      tags: [history]
-      summary: Soft delete one inspection
-      description: Moves the record to Deleted items for 30 days. It is hidden from history, KPIs, batches and exports. Restore with POST /api/inspections/{id}/restore.
-      operationId: deleteInspection
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reason, deleted_by]
-              properties:
-                reason: { type: string, minLength: 1, maxLength: 500 }
-                deleted_by: { type: string, minLength: 1, maxLength: 100 }
-      responses:
-        "200":
-          description: The soft-deleted inspection, with `deleted_at` set.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Inspection" }
-        "400": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error", description: Already deleted. }
   /api/inspections/{id}/restore:
     post:
       tags: [history]
@@ -782,6 +783,60 @@ paths:
         - { name: note_id, in: path, required: true, schema: { type: integer } }
       responses:
         "204": { description: Note deleted. }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/backups:
+    get:
+      tags: [backups]
+      summary: Backup schedule and the backups on disk (CF-2308)
+      operationId: listBackups
+      responses:
+        "200":
+          description: Schedule, last error and backups, newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupStatus" }
+    post:
+      tags: [backups]
+      summary: Make a backup now
+      description: Copies the database with SQLite's online backup (safe during a run), adds the evidence images and a manifest with SHA-256 checksums, then deletes backups past the retention period (the newest is always kept).
+      operationId: createBackup
+      responses:
+        "201":
+          description: The new backup.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Backup" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/backups/{name}:
+    get:
+      tags: [backups]
+      summary: Download a backup
+      description: Only exact backup file names (`ceraflaw-backup-<UTC stamp>[-N].zip`) are served. The zip holds every record; protect it with CERAFLAW_API_KEY.
+      operationId: downloadBackup
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string, example: ceraflaw-backup-20261220T020000Z.zip } }
+      responses:
+        "200":
+          description: The backup zip, as an attachment.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/backups/{name}/verify:
+    post:
+      tags: [backups]
+      summary: Check a backup
+      description: Checks the zip, every file against the manifest's SHA-256, and runs SQLite's integrity check on the database copy.
+      operationId: verifyBackup
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Verification result; `ok` is false with `problems` when the backup is damaged.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupVerification" }
         "404": { $ref: "#/components/responses/Error" }
   /:
     get:
@@ -1063,6 +1118,39 @@ components:
         notes: { type: array, items: { $ref: "#/components/schemas/Note" } }
         message: { type: [string, "null"], example: No inspections this shift }
         generated_at: { type: string, format: date-time }
+    Backup:
+      type: object
+      required: [name, size_bytes, readable]
+      properties:
+        name: { type: string, example: ceraflaw-backup-20261220T020000Z.zip }
+        size_bytes: { type: integer }
+        created_at: { type: [string, "null"], format: date-time }
+        inspections: { type: [integer, "null"] }
+        images: { type: [integer, "null"] }
+        app_version: { type: [string, "null"] }
+        readable: { type: boolean, description: False when the zip or its manifest cannot be read. }
+    BackupStatus:
+      type: object
+      required: [enabled, schedule_time, timezone, retention_days, running, backups]
+      properties:
+        enabled: { type: boolean, description: CERAFLAW_BACKUP_ENABLED; manual backups work either way. }
+        schedule_time: { type: string, example: "02:00", description: Local time in `timezone`. }
+        timezone: { type: string, example: Asia/Colombo }
+        retention_days: { type: integer, example: 30 }
+        next_run: { type: [string, "null"], format: date-time, description: Null when nightly backups are disabled. }
+        running: { type: boolean }
+        last_error: { type: [string, "null"], description: "Error of the last failed backup, cleared by the next good one." }
+        backups: { type: array, items: { $ref: "#/components/schemas/Backup" } }
+    BackupVerification:
+      type: object
+      required: [name, ok, problems]
+      properties:
+        name: { type: string }
+        ok: { type: boolean }
+        problems: { type: array, items: { type: string } }
+        inspections: { type: [integer, "null"] }
+        images: { type: [integer, "null"] }
+        created_at: { type: [string, "null"], format: date-time }
     Error:
       type: object
       required: [error]

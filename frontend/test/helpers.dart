@@ -114,6 +114,18 @@ class FakeBackend {
   final List<Map<String, dynamic>> alerts = [];
   final List<Map<String, dynamic>> corrections = [];
 
+  /// Backups (CF-2308), newest first, shaped like `GET /api/backups` entries.
+  final List<Map<String, dynamic>> backups = [];
+  bool backupsEnabled = true;
+  bool backupRunning = false;
+  String? backupLastError;
+
+  /// When set, the next `POST /api/backups` fails with this message (500).
+  String? failNextBackup;
+
+  /// Backup names that `verify` reports as damaged.
+  final Set<String> damagedBackups = {};
+
   static const defaultAlertRules = <String, dynamic>{
     'enabled': true,
     'batch_fail_rate_pct': 20.0,
@@ -484,6 +496,33 @@ class FakeBackend {
         return json({'error': 'Note $id not found'}, 404);
       }
       return http.Response('', 204);
+    }
+    final backupPath = RegExp(r'^/api/backups/([^/]+?)(/verify)?$')
+        .firstMatch(request.url.path);
+    if (backupPath != null) {
+      final name = Uri.decodeComponent(backupPath.group(1)!);
+      final verify = backupPath.group(2) != null;
+      final backup = backups.where((b) => b['name'] == name).firstOrNull;
+      if (backup == null) {
+        return json({'error': "Backup '$name' not found"}, 404);
+      }
+      if (verify && request.method == 'POST') {
+        final damaged = damagedBackups.contains(name);
+        return json({
+          'name': name,
+          'ok': !damaged,
+          'problems': damaged
+              ? ['images/1.jpg does not match its checksum']
+              : <String>[],
+          'inspections': backup['inspections'],
+          'images': backup['images'],
+          'created_at': backup['created_at'],
+        });
+      }
+      if (!verify && request.method == 'GET') {
+        return http.Response.bytes(const [0x50, 0x4b, 3, 4], 200,
+            headers: {'content-type': 'application/zip'});
+      }
     }
     final ackPath =
         RegExp(r'^/api/alerts/(\d+)/acknowledge$').firstMatch(request.url.path);
@@ -911,6 +950,34 @@ class FakeBackend {
         }
         return http.Response('id,batch_id,verdict\n1,B-42,FAIL\n', 200,
             headers: {'content-type': 'text/csv'});
+      case 'GET /api/backups':
+        return json({
+          'enabled': backupsEnabled,
+          'schedule_time': '02:00',
+          'timezone': 'Asia/Colombo',
+          'retention_days': 30,
+          'next_run': backupsEnabled ? '2026-12-20T20:30:00+00:00' : null,
+          'running': backupRunning,
+          'last_error': backupLastError,
+          'backups': backups,
+        });
+      case 'POST /api/backups':
+        if (backupRunning) {
+          return json({'error': 'A backup is already running'}, 409);
+        }
+        if (failNextBackup != null) {
+          backupLastError = failNextBackup;
+          failNextBackup = null;
+          return json({'error': 'Backup failed: $backupLastError'}, 500);
+        }
+        backupLastError = null;
+        final entry = backupEntry(
+          name:
+              'ceraflaw-backup-20261220T10${backups.length.toString().padLeft(2, '0')}00Z.zip',
+          inspections: history.length,
+        );
+        backups.insert(0, entry);
+        return json(entry, 201);
       case 'DELETE /api/history':
         if (!allowPurge) {
           return json({
@@ -1007,6 +1074,30 @@ Map<String, dynamic> historyRow({
       'ai_verdict': aiVerdict ?? (verdict == 'INCOMPLETE' ? null : verdict),
       'final_verdict': verdict == 'INCOMPLETE' ? null : verdict,
     };
+
+/// One backup, shaped like a `GET /api/backups` entry.
+Map<String, dynamic> backupEntry({
+  String name = 'ceraflaw-backup-20261219T203000Z.zip',
+  int inspections = 412,
+  int images = 96,
+  int sizeBytes = 1835008,
+  bool readable = true,
+}) {
+  final stamp = RegExp(r'(\d{8})T(\d{2})(\d{2})(\d{2})Z').firstMatch(name);
+  final d = stamp?.group(1);
+  return {
+    'name': name,
+    'size_bytes': sizeBytes,
+    'created_at': d == null
+        ? null
+        : '${d.substring(0, 4)}-${d.substring(4, 6)}-${d.substring(6)}'
+            'T${stamp!.group(2)}:${stamp.group(3)}:${stamp.group(4)}+00:00',
+    'inspections': inspections,
+    'images': images,
+    'app_version': '1.0.0',
+    'readable': readable,
+  };
+}
 
 /// The two viewports every screen is checked on.
 const phoneSize = Size(390, 844);

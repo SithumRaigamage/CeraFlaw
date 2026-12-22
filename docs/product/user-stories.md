@@ -63,6 +63,7 @@ and keep the summary table in sync.
 | CF-1006 | Swap the model without code changes | Must | Done |
 | CF-1007 | Ship the backend with the desktop app | Should | To do |
 | CF-1008 | Protect the API on a shared network | Could | Superseded by CF-2509 |
+| CF-2308 | Back up and restore the inspection history | Must | Done |
 
 ---
 
@@ -401,6 +402,18 @@ and keep the summary table in sync.
 *Priority:* Could · *Status:* To do
 
 - Given an API key is configured, then requests without it are refused with 401, and the app sends it from Settings.
+
+### CF-2308 Back up and restore the inspection history
+
+**As a** Maintainer, **I want** the station to back up its database and evidence images every night and let me restore one, **so that** a disk failure or mistake does not lose the QC history. (From [backlog v2](backlog-v2.md); design in [ADR 0013](../architecture/adr/0013-backups.md).)
+
+*Priority:* Must · *Status:* Done
+
+- Given backups are enabled, when the station time reaches `CERAFLAW_BACKUP_TIME` (or the backend starts after a missed slot), then it writes one zip with the database, the evidence images and a SHA-256 manifest, and deletes backups older than `CERAFLAW_BACKUP_RETENTION_DAYS`, always keeping the newest.
+- Given a run is in progress, when a backup is taken, then it holds a consistent copy and the run is not interrupted.
+- Given I open **More → Backups** in the app, then I see the schedule, the last error if any, and every backup, and I can start one now or verify one (checksums and SQLite integrity).
+- Given I run `python -m ceraflaw.backup restore <file> --yes` with the backend stopped, then the backup is verified first, the current files are kept as `.pre-restore-<time>`, and evidence paths point at this machine's image folder; without `--yes` nothing changes.
+- Given a backup name that is not a backup file (for example `../ceraflaw.db`), when it is requested from the API, then the answer is `404`.
 
 ---
 
