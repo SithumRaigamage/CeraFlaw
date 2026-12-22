@@ -154,10 +154,15 @@ python scripts/dataset_tools.py validate /data/ceraflaw-ds-v2 --manifest /data/c
 # 2. Balance and coverage against section 3 targets; --strict exits 1 when below target.
 python scripts/dataset_tools.py balance /data/ceraflaw-ds-v2 --manifest /data/ceraflaw-ds-v2/manifest.csv --strict
 
+# 2b. Split checks by tile (ratios, stratification, every class present) and freeze test.
+python scripts/dataset_tools.py splits /data/ceraflaw-ds-v2 --manifest /data/ceraflaw-ds-v2/manifest.csv \
+    --freeze /data/ceraflaw-ds-v2/test.sha256
+
 # 3. Synthetic variants of the train split: glare, blur, rotation, flip, brightness and
 #    copy-paste of real surface defects and cracks onto clean tiles.
 python scripts/dataset_tools.py augment /data/ds/images/train /data/ds/labels/train /data/ds-aug \
     --ops glare,blur,rotate,flip,brightness,copypaste --seed 7
+#    or oversample only rare classes: add --balance [--max-copies 4]
 
 # 4. Per-tile gate on the frozen split (or --predictions for saved YOLO txt output).
 #    --imgsz is the YOLO inference size, --frame-size the station resize (default 1024x768).
