@@ -166,6 +166,8 @@ All notable changes to CeraFlaw are recorded here. The format follows
   schema, security and model-card docs that must stay in sync.
 
 ### Fixed
+- Handoff: an open REVIEW's age in shifts is counted from the start of its own shift,
+  not from when the row was saved, so older REVIEWs no longer show an age of 0 (S10).
 - Sharp phone photos of plain tiles no longer come back RETAKE ("Photo is blurred"). The
   blur limit was tuned on small, busy test images; it is now calibrated on real 1600 px
   phone photos (minimum 10, measured at up to 2400 px), and the one-tile check runs on a
