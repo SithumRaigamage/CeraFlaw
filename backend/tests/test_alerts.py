@@ -36,7 +36,9 @@ def _make_app(tmp_path, frames_by_call=None):
 def test_alert_rules_validation_and_update():
     rules = AlertRules().validate()
     assert rules.batch_fail_rate_pct == 20.0
-    updated = rules.updated({"batch_fail_rate_pct": 10, "batch_min_records": 3, "crack_alert": False})
+    updated = rules.updated(
+        {"batch_fail_rate_pct": 10, "batch_min_records": 3, "crack_alert": False}
+    )
     assert updated.batch_fail_rate_pct == 10.0
     assert updated.batch_min_records == 3
     assert updated.crack_alert is False

@@ -13,7 +13,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import cv2
@@ -1161,10 +1161,23 @@ def create_app(
         records = db.list_inspections(limit=2**31 - 1, shift=shift.name, shift_date=day.isoformat())
         running = db.list_inspections(limit=1000, status="running")
         open_reviews = db.list_inspections(limit=2**31 - 1, verdict=REVIEW)
+        shift_by_name = {s.name: s for s in shifts}
         for row in open_reviews:
-            started = datetime.fromisoformat(row["started_at"])
-            if started.tzinfo is None:
-                started = started.replace(tzinfo=UTC)
+            # Age counts from the start of the record's own shift (S10), so a record
+            # entered late or a clock that has moved on does not reset its age.
+            started = None
+            row_shift = shift_by_name.get(row.get("shift") or "")
+            if row_shift is not None and row.get("shift_date"):
+                try:
+                    started, _ = shift_window(
+                        row_shift, date.fromisoformat(row["shift_date"]), config.timezone
+                    )
+                except ValueError:
+                    started = None
+            if started is None:
+                started = datetime.fromisoformat(row["started_at"])
+                if started.tzinfo is None:
+                    started = started.replace(tzinfo=UTC)
             row["age_shifts"] = shifts_between(started, ends_at, shifts)
         incomplete_runs = [r for r in records if r["status"] == "incomplete"]
         by_verdict = {PASS: 0, REVIEW: 0, FAIL: 0, INCOMPLETE: 0}
