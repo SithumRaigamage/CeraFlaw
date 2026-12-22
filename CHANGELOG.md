@@ -234,6 +234,8 @@ All notable changes to CeraFlaw are recorded here. The format follows
   picker needs. A test now pins the platform permission settings.
 
 ### Fixed
+- Release: the Linux build installs `libsecret-1-dev`, which the secure storage plugin
+  for the station API key needs.
 - Spot-check photos of white or cream tiles are no longer refused as RETAKE "Photo is
   over-exposed (glare)" just for being bright: glare is now judged by clipped pixels
   (more than half the frame at 250+), and the average-brightness limit rose from 235 to
