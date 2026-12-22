@@ -197,9 +197,7 @@ def _csv_cell(value: object) -> object:
     return value
 
 
-def decode_image_bytes(
-    raw: bytes, *, max_bytes: int | None = None
-) -> np.ndarray | None:
+def decode_image_bytes(raw: bytes, *, max_bytes: int | None = None) -> np.ndarray | None:
     """Decode JPEG, PNG or HEIC and apply EXIF orientation (rules V13, V22).
 
     ``max_bytes`` caps the decoded payload so a single request cannot force the
@@ -308,9 +306,8 @@ def create_app(
             "set CERAFLAW_API_KEY and use TLS for untrusted networks",
             config.host,
         )
-    if (
-        config.host not in {"127.0.0.1", "localhost", "::1"}
-        and (not config.cors_origins or config.cors_origins.strip() in {"", "*"})
+    if config.host not in {"127.0.0.1", "localhost", "::1"} and (
+        not config.cors_origins or config.cors_origins.strip() in {"", "*"}
     ):
         log.warning(
             "CORS is open to all origins on a non-localhost host %r; "
@@ -638,9 +635,7 @@ def create_app(
     def api_inspect_image():
         raw = _raw_image_from_request()
         frame = (
-            decode_image_bytes(raw, max_bytes=config.max_upload_mb * 1024 * 1024)
-            if raw
-            else None
+            decode_image_bytes(raw, max_bytes=config.max_upload_mb * 1024 * 1024) if raw else None
         )
         if frame is None:
             return error("A valid JPEG, PNG or HEIC image is required", 400)
@@ -1003,9 +998,7 @@ def create_app(
         except ValueError as exc:
             return error(str(exc), 409)
         if row.get("batch_id") and not row.get("is_demo"):
-            db.evaluate_batch_alerts(
-                row["batch_id"], alert_rules.get(), station=row.get("station")
-            )
+            db.evaluate_batch_alerts(row["batch_id"], alert_rules.get(), station=row.get("station"))
         return jsonify(row)
 
     @app.post("/api/inspections/<int:inspection_id>/reopen")
@@ -1022,9 +1015,7 @@ def create_app(
         except ValueError as exc:
             return error(str(exc), 409)
         if row.get("batch_id") and not row.get("is_demo"):
-            db.evaluate_batch_alerts(
-                row["batch_id"], alert_rules.get(), station=row.get("station")
-            )
+            db.evaluate_batch_alerts(row["batch_id"], alert_rules.get(), station=row.get("station"))
         return jsonify(row)
 
     @app.delete("/api/inspections/<int:inspection_id>")
@@ -1041,9 +1032,7 @@ def create_app(
         except ValueError as exc:
             return error(str(exc), 409)
         if row.get("batch_id") and not row.get("is_demo"):
-            db.evaluate_batch_alerts(
-                row["batch_id"], alert_rules.get(), station=row.get("station")
-            )
+            db.evaluate_batch_alerts(row["batch_id"], alert_rules.get(), station=row.get("station"))
         return jsonify(row)
 
     @app.post("/api/inspections/<int:inspection_id>/restore")
@@ -1055,9 +1044,7 @@ def create_app(
         except ValueError as exc:
             return error(str(exc), 409)
         if row.get("batch_id") and not row.get("is_demo"):
-            db.evaluate_batch_alerts(
-                row["batch_id"], alert_rules.get(), station=row.get("station")
-            )
+            db.evaluate_batch_alerts(row["batch_id"], alert_rules.get(), station=row.get("station"))
         return jsonify(row)
 
     @app.post("/api/inspections/<int:inspection_id>/batch")
