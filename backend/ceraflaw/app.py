@@ -7,11 +7,14 @@ import csv
 import hashlib
 import hmac
 import io
+import ipaddress
 import logging
+import re
 import sqlite3
 import tempfile
 import threading
 import time
+from collections import OrderedDict, deque
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -20,7 +23,7 @@ import cv2
 import numpy as np
 from flask import Flask, Response, jsonify, request, send_file
 from flask_cors import CORS
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, UnidentifiedImageError
 from werkzeug.exceptions import HTTPException
 
 from . import __version__
@@ -69,6 +72,17 @@ MAX_PAGE = 1000
 # many, new viewers get 503 and should poll /api/detection/frame, so API calls always have
 # threads left (start, stop and status must never queue behind live views).
 MAX_STREAM_CLIENTS = 4
+# Default CORS: browser pages served from this machine only (any port). Desktop and mobile
+# apps are not browsers and need no CORS; a web build served elsewhere needs
+# CERAFLAW_CORS_ORIGINS. Other sites the operator visits cannot script the API.
+LOCAL_ORIGINS = re.compile(r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$")
+# Wrong API keys: this many DIFFERENT wrong keys from one client address within the window
+# lock it out (429) until the window passes, so a key cannot be brute-forced over the LAN.
+# A missing key and repeats of the same stale key are not counted: an app polling with an
+# old key must not lock out every operator who shares its address (NAT, proxy, Docker).
+MAX_AUTH_FAILURES = 10
+AUTH_WINDOW_SECONDS = 60.0
+MAX_TRACKED_CLIENTS = 10_000
 MAX_IMAGE_PIXELS = 40_000_000
 _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 ZERO_COUNTS = {"edge_chipping_count": 0, "surface_defect_count": 0, "line_crack_count": 0}
@@ -223,8 +237,13 @@ def decode_image_bytes(raw: bytes, *, max_bytes: int | None = None) -> np.ndarra
             rgb = img.convert("RGB")
             frame = cv2.cvtColor(np.array(rgb), cv2.COLOR_RGB2BGR)
         return frame if frame.size else None
-    except Exception:
-        pass
+    except UnidentifiedImageError:
+        pass  # not a format Pillow knows: try OpenCV below
+    except Exception as exc:
+        # Pillow knows the format but refused it (decompression bomb, truncated or corrupt
+        # data). Never hand it to OpenCV, whose own limit is ~1e9 pixels (several GB).
+        log.warning("Rejected image: %s", exc)
+        return None
     try:  # fall back to OpenCV for formats Pillow cannot open
         buf = np.frombuffer(raw, dtype=np.uint8)
         frame = cv2.imdecode(buf, cv2.IMREAD_COLOR)
@@ -234,6 +253,103 @@ def decode_image_bytes(raw: bytes, *, max_bytes: int | None = None) -> np.ndarra
         return frame if frame is not None and frame.size else None
     except Exception:
         return None
+
+
+def _host_name(host_header: str) -> str:
+    """The host part of a ``Host`` header, lower case, without port or IPv6 brackets."""
+    host = host_header.strip().lower()
+    if host.startswith("["):  # [::1]:5000
+        return host[1:].split("]", 1)[0]
+    if host.count(":") == 1:
+        return host.split(":", 1)[0]
+    return host
+
+
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _host_allowed(host_header: str, allowed: frozenset[str] = frozenset()) -> bool:
+    """Whether a ``Host`` header names this station rather than someone else's domain.
+
+    DNS rebinding makes a browser send requests for an attacker's domain to the station,
+    always with that domain name in ``Host``. ``localhost`` and IP literals cannot be
+    rebound, so they are always allowed (IP literals also cover the Android emulator's
+    10.0.2.2 and phones using the station's LAN address). Other names must be listed in
+    ``CERAFLAW_ALLOWED_HOSTS``; ``*`` there turns the check off.
+    """
+    if "*" in allowed:
+        return True
+    host = _host_name(host_header)
+    if host == "localhost" or host in allowed:
+        return True
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
+class AuthThrottle:
+    """Counts distinct wrong API keys per client address in a sliding window."""
+
+    def __init__(
+        self,
+        max_failures: int = MAX_AUTH_FAILURES,
+        window: float = AUTH_WINDOW_SECONDS,
+        clock=time.monotonic,
+        max_clients: int = MAX_TRACKED_CLIENTS,
+    ) -> None:
+        self.max_failures = max_failures
+        self.window = window
+        self.clock = clock
+        self.max_clients = max_clients
+        self._lock = threading.Lock()
+        # client -> (time, digest of the wrong key) in arrival order; least recent first
+        self._failures: OrderedDict[str, deque[tuple[float, bytes]]] = OrderedDict()
+
+    def _prune(self, client: str, now: float) -> deque[tuple[float, bytes]] | None:
+        entries = self._failures.get(client)
+        if entries is None:
+            return None
+        while entries and now - entries[0][0] >= self.window:
+            entries.popleft()
+        if not entries:
+            del self._failures[client]
+            return None
+        return entries
+
+    def retry_after(self, client: str) -> int:
+        """Seconds until ``client`` may try again, or 0 when it is not locked out."""
+        with self._lock:
+            now = self.clock()
+            entries = self._prune(client, now)
+            if entries is None or len(entries) < self.max_failures:
+                return 0
+            return max(1, int(self.window - (now - entries[0][0])) + 1)
+
+    def failed(self, client: str, supplied: bytes) -> None:
+        """Record a wrong key; the same wrong key again within the window counts once."""
+        if not supplied:
+            return
+        digest = hashlib.sha256(supplied).digest()
+        with self._lock:
+            now = self.clock()
+            entries = self._prune(client, now)
+            if entries is None:
+                entries = self._failures[client] = deque()
+            elif any(d == digest for _, d in entries):
+                self._failures.move_to_end(client)
+                return
+            entries.append((now, digest))
+            self._failures.move_to_end(client)
+            while len(self._failures) > self.max_clients:  # bound memory, O(1) per call
+                self._failures.popitem(last=False)
 
 
 def _bool_arg(name: str, default: bool = False) -> bool:
@@ -311,21 +427,26 @@ def create_app(
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = config.max_upload_mb * 1024 * 1024
     raw_origins = config.cors_origins.strip()
-    origins: str | list[str] = (
-        "*"
-        if not raw_origins or raw_origins == "*"
-        else [o.strip() for o in raw_origins.split(",") if o.strip()]
-    )
+    origins: str | list[str | re.Pattern[str]]
+    if raw_origins == "*":
+        origins = "*"
+    elif raw_origins:
+        origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
+    else:
+        origins = [LOCAL_ORIGINS]
     CORS(app, origins=origins)
-    if config.host not in {"127.0.0.1", "localhost", "::1"} and not config.api_key:
+    allowed_hosts = frozenset(
+        h.strip().lower() for h in config.allowed_hosts.split(",") if h.strip()
+    )
+    throttle = AuthThrottle()
+    lan_bind = not _is_loopback(config.host)
+    if lan_bind and not config.api_key:
         log.warning(
             "Binding to non-localhost host %r without CERAFLAW_API_KEY; "
             "set CERAFLAW_API_KEY and use TLS for untrusted networks",
             config.host,
         )
-    if config.host not in {"127.0.0.1", "localhost", "::1"} and (
-        not config.cors_origins or config.cors_origins.strip() in {"", "*"}
-    ):
+    if lan_bind and raw_origins == "*":
         log.warning(
             "CORS is open to all origins on a non-localhost host %r; "
             "set CERAFLAW_CORS_ORIGINS to the app origins",
@@ -357,15 +478,35 @@ def create_app(
         return jsonify({"error": message}), status
 
     @app.before_request
+    def check_host():
+        # DNS-rebinding guard on every bind: in Docker the backend binds 0.0.0.0 even when
+        # only the host's loopback can reach it, so the bind address proves nothing
+        if not _host_allowed(request.host, allowed_hosts):
+            return error("Host not allowed", 403)
+        return None
+
+    @app.before_request
     def require_api_key():
         if request.method == "OPTIONS":
             return None
-        if not config.api_key or not request.path.startswith("/api/"):
+        # every route but health, including the legacy "/" and "/get_counts" (they start
+        # and stop runs, so they must not bypass the key)
+        if not config.api_key or request.path == "/api/health":
             return None
-        if request.path == "/api/health":
-            return None
+        client = request.remote_addr or "unknown"
+        wait = throttle.retry_after(client)
+        if wait:
+            response = jsonify({"error": "Too many wrong API keys; try again later"})
+            response.headers["Retry-After"] = str(wait)
+            return response, 429
         supplied = request.headers.get("X-API-Key", "")
-        if not hmac.compare_digest(supplied, config.api_key):
+        # compare bytes: compare_digest raises TypeError on non-ASCII str (a 500). WSGI
+        # gives header values as latin-1 text of the raw bytes, so re-encode that way and
+        # match the key's UTF-8 bytes (what a client sending the key as UTF-8 puts on the wire)
+        wire = supplied.encode("latin-1", errors="replace")
+        if not hmac.compare_digest(wire, config.api_key.encode()):
+            throttle.failed(client, wire)
+            log.warning("Wrong or missing API key from %s for %s", client, request.path)
             return error("API key required (X-API-Key)", 401)
         return None
 

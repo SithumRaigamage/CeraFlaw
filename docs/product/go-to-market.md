@@ -28,6 +28,6 @@
 
 1. **Start in one command**: `make demo` (starts the Python API with `sample.mp4` demo stream + launches the Flutter app).
 2. **Dashboard**: Show real-time KPIs (Inspections, Pass Rate, Defect Pareto, Recent Runs).
-3. **Mobile Photo Spot-Check**: Open **Inspect → Photo Spot-Check**, tap **Try Sample Tile** (or snap a tile photo on iOS/Android), and show the **PASS/FAIL** verdict, bounding-box overlay, and inference latency (`~17 ms`).
+3. **Mobile Photo Spot-Check**: Open **Inspect → Photo Spot-Check**, snap or upload a tile photo, and show the **PASS / REVIEW / FAIL** verdict, bounding-box overlay and latency (`model_n` about 18 ms per photo through the API on the M-series dev Mac). With no tile at hand, tap **Try Sample Tile** (bundled white marble tile, PASS).
 4. **Live Line Station**: Switch to **Live Line Station**, toggle **Use built-in demo conveyor video**, start a batch, watch live defect counting, and finish to persist to SQLite.
 5. **Model Switching & Export**: Open **More** to hot-swap between `model_n.pt` (fast) and `model_m.pt` (high accuracy), then export production history as CSV from **History**.

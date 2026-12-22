@@ -1,4 +1,4 @@
-.PHONY: setup test lint backend-demo app-macos app-chrome app-ios benchmark
+.PHONY: setup test lint backend-demo app-macos app-chrome app-ios demo benchmark
 
 VENV_PY := .venv/bin/python
 VENV_PIP := .venv/bin/pip

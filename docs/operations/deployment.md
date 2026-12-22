@@ -65,6 +65,9 @@ docker run -d --name ceraflaw --restart unless-stopped \
 ```
 
 - The image uses CPU PyTorch and has a health check on `/api/health`.
+- The container binds `0.0.0.0` internally even when only `127.0.0.1` is published, so
+  the Host check above still applies; set `CERAFLAW_API_KEY` too if other machines or
+  browsers on the host are not trusted.
 - History is in the `ceraflaw-data` volume.
 - On Linux, pass a USB camera with `--device /dev/video0` and `CERAFLAW_CAMERA=0`.
   Docker Desktop on macOS and Windows cannot pass USB cameras.
@@ -73,8 +76,14 @@ docker run -d --name ceraflaw --restart unless-stopped \
 
 Set `CERAFLAW_HOST=0.0.0.0` on the backend, open the port in its firewall for the app
 machine only, and enter `http://<backend-ip>:5000` in the app's Settings. Set
-`CERAFLAW_API_KEY` (and enter it in the app) and `CERAFLAW_CORS_ORIGINS`, and only do
-this on a trusted, isolated network: there is no TLS yet (CF-2201).
+`CERAFLAW_API_KEY` (and enter it in the app), plus `CERAFLAW_CORS_ORIGINS` if a web build
+is served from another machine, and only do this on a trusted, isolated network: there
+is no TLS yet (CF-2201).
+
+The backend answers `403 Host not allowed` to requests whose `Host` header is a name
+other than `localhost` or an IP address (a DNS-rebinding guard, on every bind). Phones
+using `http://<backend-ip>:5000` are fine; to reach the station by a name such as
+`http://inspection-pc.local:5000`, add it to `CERAFLAW_ALLOWED_HOSTS`.
 
 ## Backup and restore
 

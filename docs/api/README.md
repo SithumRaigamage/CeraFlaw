@@ -4,9 +4,17 @@ The backend serves JSON over HTTP at `http://127.0.0.1:5000` by default. The
 machine-readable contract is [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1); paste it
 into [editor.swagger.io](https://editor.swagger.io) or any OpenAPI viewer to browse it.
 
-When `CERAFLAW_API_KEY` is set, every `/api/*` route except `/api/health` needs a
-matching `X-API-Key` header (401 without it). Otherwise there is no authentication;
-keep the default `CERAFLAW_HOST=127.0.0.1` unless the network is trusted.
+When `CERAFLAW_API_KEY` is set, every route except `/api/health` (the legacy `/` and
+`/get_counts` included) needs a matching `X-API-Key` header (401 without it). Ten
+different wrong keys from one client address within 60 s answer `429` with a
+`Retry-After` header until the window passes; a missing key or the same stale key
+repeated is not counted. Otherwise there is no authentication; keep the default
+`CERAFLAW_HOST=127.0.0.1` unless the network is trusted.
+
+A request whose `Host` header is a name other than `localhost`, an IP address or a name
+in `CERAFLAW_ALLOWED_HOSTS` gets `403 {"error": "Host not allowed"}` (DNS-rebinding
+guard). Browser CORS is limited to pages served from this machine unless
+`CERAFLAW_CORS_ORIGINS` says otherwise (see [configuration](../operations/configuration.md)).
 
 ## Endpoints
 

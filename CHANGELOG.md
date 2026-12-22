@@ -7,16 +7,24 @@ All notable changes to CeraFlaw are recorded here. The format follows
 ## [Unreleased]
 
 ### Summary
-- Backups (CF-2308): nightly zip backups of the database and evidence images, list,
-  create, download and verify through `/api/backups`, and an offline CLI restore.
-- Reliability: a live camera that stops sending frames now ends the run as INCOMPLETE,
-  not as a finished run; live views are capped so they cannot starve the API.
-- Final QA pass: backend (ruff + 160 tests) and frontend (format + analyze + 184 tests) green;
-  real YOLO smoke check on `frontend/assets/marbletile.jpeg` runs and returns PASS.
-- Security hardening: OPTIONS preflight exempt from API key, model-name/path traversal
-  guards, image payload size cap, secure storage for the station API key, updated docs.
-- App/API polish: alerts filtering and paging, history CSV export filters, offline/LAN
-  recovery flows, settings and notes tests.
+- **Backups (CF-2308):** nightly zip backups of the database and evidence images, with
+  list, create, download and verify through `/api/backups`, a Backups screen in the app,
+  and an offline CLI restore that keeps the previous files.
+- **Reliability:** a live camera that stops sending frames ends the run as INCOMPLETE
+  instead of a finished run; at most 4 live views at once, so viewers cannot starve the API.
+- **Security review (STRIDE):** API key on every route with brute-force lockout,
+  local-only CORS by default (**upgrade note** under Security), DNS-rebinding guard, safer
+  image decoding, Android LAN/backup settings and the macOS photo-picker entitlement.
+- **ML tooling:** dataset split verification and freezing, class-imbalance warnings,
+  balanced augmentation, and Core ML / LiteRT export with parity checks.
+- **App and API polish:** alert filtering and paging, history CSV export filters,
+  offline and LAN recovery flows.
+- **Verified for this release:** backend ruff clean and 222 tests passing; frontend
+  `dart format` clean, `flutter analyze` clean and 209 tests passing; real YOLO on
+  `frontend/assets/marbletile.jpeg` returns PASS in 16.5 ms median (`model_n`), and a
+  live run on the sample video counts 1 line/crack and ends as REVIEW.
+- **Photo gate:** white and cream glazed tiles are no longer refused as "over-exposed";
+  **Try Sample Tile** now returns a verdict (PASS, 18.2 ms through the real server).
 
 ### Added
 - Backups (CF-2308, ADR 0013): the backend backs up the database and evidence images
@@ -185,7 +193,35 @@ All notable changes to CeraFlaw are recorded here. The format follows
 - `CLAUDE.md` describes the mobile, desktop and web direction, work areas, and the
   schema, security and model-card docs that must stay in sync.
 
+### Security
+- The API key now protects every route but `/api/health`: the deprecated `/` and
+  `/get_counts`, which start and stop runs, no longer bypass it. A key with non-ASCII
+  characters is compared as UTF-8 bytes, so a wrong one is a `401`, not a `500`.
+- Ten different wrong API keys from one address within 60 seconds lock that address out
+  with `429` and `Retry-After` until the window passes. A missing key or one stale key
+  repeated is not counted, so a single misconfigured tablet cannot lock out a whole
+  site behind NAT. Wrong keys are logged without the key.
+- CORS now defaults to pages served from the station itself (`localhost`, `127.0.0.1`,
+  `[::1]`, any port) instead of every site. **Upgrade note:** a web build served from
+  another machine needs its origin in `CERAFLAW_CORS_ORIGINS` (or `*`). Desktop and
+  mobile apps are unaffected.
+- Requests whose `Host` is a name other than `localhost`, an IP address or a name in
+  the new `CERAFLAW_ALLOWED_HOSTS` get `403` (DNS-rebinding guard, also inside Docker).
+  **Upgrade note:** if clients reach the station by host name (for example
+  `inspection-pc.local`), list it in `CERAFLAW_ALLOWED_HOSTS`.
+- An image Pillow refuses (decompression bomb, corrupt data) is no longer decoded by
+  the OpenCV fallback, which could allocate several GB.
+- Android release builds can reach the station over LAN HTTP (network security config,
+  system CAs only) and keep the API key out of cloud backups (`allowBackup="false"`).
+  The macOS sandbox gains read-only access to files the operator picks, which the photo
+  picker needs. A test now pins the platform permission settings.
+
 ### Fixed
+- Spot-check photos of white or cream tiles are no longer refused as RETAKE "Photo is
+  over-exposed (glare)" just for being bright: glare is now judged by clipped pixels
+  (more than half the frame at 250+), and the average-brightness limit rose from 235 to
+  250 so it only catches a washed-out frame (rule V1). The bundled sample tile (average
+  240, 8 % clipped) was refused before, so **Try Sample Tile** never showed a verdict.
 - A live camera or network stream that stops sending frames no longer ends the run as if
   it had finished: short drops are retried, and 25 failed reads in a row end the run as
   `INCOMPLETE` with "Camera stopped sending frames" (rule V12). Network streams

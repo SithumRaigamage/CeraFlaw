@@ -25,9 +25,10 @@ shell, a service manager or `docker run -e`).
 | `CERAFLAW_TIMEZONE` | `UTC` | IANA time zone used to assign shift names and dates. |
 | `CERAFLAW_SHIFTS` | `A=06:00-14:00,B=14:00-22:00,C=22:00-06:00` | Shift names and local times; overnight shifts belong to their start date. |
 | `CERAFLAW_BATCH_PATTERN` | empty | Optional regex that a normalised batch ID must match (CF-2504). |
-| `CERAFLAW_API_KEY` | empty | When set, every `/api/*` route except `/api/health` needs a matching `X-API-Key` header (CF-2509). |
+| `CERAFLAW_API_KEY` | empty | When set, every route except `/api/health` (including the legacy `/` and `/get_counts`) needs a matching `X-API-Key` header (CF-2509). Ten different wrong keys from one address within 60 s get `429` with `Retry-After` until the window passes (a missing key, or the same stale key repeated, is not counted). Use a long random value. |
 | `CERAFLAW_ALLOW_PURGE` | `false` | `true` allows `DELETE /api/history`; it writes a CSV export first (CF-2508). |
-| `CERAFLAW_CORS_ORIGINS` | `*` | Comma-separated origins allowed by CORS. Set it to the web app's origin on any non-localhost host. |
+| `CERAFLAW_CORS_ORIGINS` | empty | Comma-separated browser origins allowed by CORS. Empty allows only pages served from this machine (`http(s)://localhost`, `127.0.0.1`, `[::1]`, any port); `*` allows any site. Set it to the web build's origin when it is served from elsewhere. Desktop and mobile apps need no CORS. |
+| `CERAFLAW_ALLOWED_HOSTS` | empty | Extra host names clients may put in the URL, comma-separated (for example `inspection-pc.local`). `localhost` and IP addresses always work; any other `Host` gets `403` (DNS-rebinding guard, on every bind including Docker). `*` turns the check off. |
 | `CERAFLAW_ALERTS_ENABLED` | `true` | Turns the alert rules below on or off (CF-1902). |
 | `CERAFLAW_BATCH_FAIL_RATE_PCT` | `20.0` | Alert when a batch's FAIL share reaches this percentage, once it has `CERAFLAW_BATCH_MIN_RECORDS` records. |
 | `CERAFLAW_BATCH_MIN_RECORDS` | `5` | Records a batch needs before the fail-rate alert applies. |

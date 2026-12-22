@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The CeraFlaw station serves plain HTTP on the plant LAN (deployment.md), and Android
+     blocks cleartext by default from API 28. Android cannot limit cleartext to private
+     address ranges, so it is allowed here; the station API key and host/CORS checks guard
+     the backend. Only system CAs are trusted for HTTPS (no user-installed CAs). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
