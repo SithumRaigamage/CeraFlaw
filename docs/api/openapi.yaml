@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: CeraFlaw backend API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     REST API of the CeraFlaw backend (`python -m ceraflaw`). It controls defect
     detection, runs photo spot-checks and serves inspection history. Every verdict
