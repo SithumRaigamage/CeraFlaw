@@ -76,8 +76,37 @@ ALTER TABLE inspections ADD COLUMN model_sha256 TEXT;
 ALTER TABLE inspections ADD COLUMN resolved_by TEXT;
 ALTER TABLE inspections ADD COLUMN resolved_at TEXT;
 ALTER TABLE inspections ADD COLUMN resolution_reason TEXT;
+ALTER TABLE inspections ADD COLUMN operator TEXT;
+ALTER TABLE inspections ADD COLUMN station TEXT;
+ALTER TABLE inspections ADD COLUMN shift TEXT;
+ALTER TABLE inspections ADD COLUMN shift_date TEXT;
+ALTER TABLE inspections ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE inspections ADD COLUMN image_path TEXT;
+ALTER TABLE inspections ADD COLUMN deleted_at TEXT;
+ALTER TABLE inspections ADD COLUMN deleted_by TEXT;
+ALTER TABLE inspections ADD COLUMN delete_reason TEXT;
+ALTER TABLE inspections ADD COLUMN taken_over_by TEXT;
+ALTER TABLE inspections ADD COLUMN taken_over_at TEXT;
+ALTER TABLE inspections ADD COLUMN retake_override_by TEXT;
+ALTER TABLE inspections ADD COLUMN retake_override_reason TEXT;
 CREATE INDEX IF NOT EXISTS idx_inspections_batch ON inspections(batch_id);
 CREATE INDEX IF NOT EXISTS idx_inspections_verdict ON inspections(verdict);
+CREATE INDEX IF NOT EXISTS idx_inspections_deleted ON inspections(deleted_at);
+CREATE TABLE IF NOT EXISTS notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
+    message TEXT NOT NULL, author TEXT, created_at TEXT NOT NULL,
+    batch_id TEXT, inspection_id INTEGER, carry_over INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS batch_corrections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, inspection_id INTEGER,
+    old_batch_id TEXT, new_batch_id TEXT, corrected_by TEXT, reason TEXT,
+    corrected_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS review_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, inspection_id INTEGER NOT NULL,
+    action TEXT NOT NULL, verdict TEXT, reason TEXT, actor TEXT,
+    created_at TEXT NOT NULL
+);
 ```
 
 | Column | Meaning |
@@ -97,6 +126,16 @@ CREATE INDEX IF NOT EXISTS idx_inspections_verdict ON inspections(verdict);
 | `detection_conf`, `review_conf`, `fail_conf` | Thresholds in force for this record. |
 | `model_name`, `model_sha256` | Weights file and its SHA-256 (`NULL` if the file could not be read). |
 | `resolved_by`, `resolved_at`, `resolution_reason` | Who resolved a REVIEW, when (UTC) and why. |
+| `operator`, `station`, `shift`, `shift_date` | Who ran it, where, and which shift (start date for overnight shifts) it started in. |
+| `is_demo` | `1` for sample tiles, demo video and training runs; excluded from KPIs, batches and exports by default. |
+| `image_path` | Annotated JPEG for a saved spot-check, served by `GET /api/inspections/{id}/image`. |
+| `deleted_at`, `deleted_by`, `delete_reason` | Soft delete (30-day restore). Deleted rows are hidden from history, KPIs, batches and exports. |
+| `taken_over_by`, `taken_over_at` | Operator change when a running run is taken over at shift change. |
+| `retake_override_by`, `retake_override_reason` | Supervisor override of a RETAKE quality-gate result. |
+
+`notes` stores shift notes with author, time, optional batch or inspection link and a
+`carry_over` flag. `batch_corrections` keeps old and new batch IDs with who changed
+them. `review_events` logs REVIEW resolutions and reopens.
 
 `settings` holds API-changed values as JSON. Today the only key is `thresholds`, the
 fields changed through `PUT /api/settings/thresholds`; they override the `CERAFLAW_*`

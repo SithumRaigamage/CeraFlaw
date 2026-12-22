@@ -6,8 +6,10 @@ info:
     REST API of the CeraFlaw backend (`python -m ceraflaw`). It controls defect
     detection, runs photo spot-checks and serves inspection history. Every verdict
     comes from one rules engine (ADR 0010) and is stored with its thresholds, rule
-    version and model. There is no authentication; bind it to localhost or a trusted
-    network only. Every error body is `{"error": "..."}`, including 404, 405 and 413.
+    version and model. When `CERAFLAW_API_KEY` is set, every `/api/*` route except
+    `/api/health` needs a matching `X-API-Key` header; otherwise bind it to localhost
+    or a trusted network only. Every error body is `{"error": "..."}`, including 404,
+    405 and 413.
 servers:
   - url: http://127.0.0.1:5000
     description: Default local backend
@@ -17,7 +19,11 @@ tags:
   - name: spot-check
   - name: models
   - name: settings
+  - name: alerts
   - name: history
+  - name: batches
+  - name: handoff
+  - name: notes
   - name: legacy
     description: Routes used by app versions before 1.0. Deprecated; will be removed in 2.0.
 paths:
@@ -38,6 +44,8 @@ paths:
                   status: { type: string, const: ok }
                   version: { type: string, example: 1.0.0 }
                   active_model: { type: string, example: model_n.pt }
+                  station: { type: string, example: line-1-pc }
+                  server_time: { type: string, format: date-time }
   /api/detection/start:
     post:
       tags: [detection]
@@ -50,22 +58,29 @@ paths:
           application/json:
             schema:
               type: object
-              required: [batch_id, tile_size]
+              required: [batch_id, tile_size, operator]
               properties:
-                batch_id: { type: string, minLength: 1, example: B-2026-118 }
+                batch_id: { type: string, minLength: 1, example: B-2026-118, description: "Normalised (trimmed, upper-case, spaces collapsed) and validated; rejected with 400 if it contains `/`, `..`, quotes or does not match CERAFLAW_BATCH_PATTERN." }
                 tile_size: { type: string, minLength: 1, example: 60x60 }
+                operator: { type: string, minLength: 1, maxLength: 100, example: Nimal }
+                station: { type: string, maxLength: 100, description: Defaults to CERAFLAW_STATION_NAME. }
                 source:
                   type: string
                   enum: [demo]
-                  description: "`demo` plays the bundled sample video instead of the camera."
+                  description: "`demo` plays the bundled sample video and saves the run with `is_demo: true`."
+                confirm_tile_size: { type: boolean, default: false, description: Confirm starting with a different tile size from earlier records of the same batch. }
       responses:
         "201":
-          description: Detection started.
+          description: Detection started. The run keeps these thresholds and model until it finishes.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Status" }
-        "400": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
+        "400": { $ref: "#/components/responses/Error", description: "Missing or invalid field (operator, batch_id, tile_size)." }
+        "409":
+          description: "Already running, or `warning: tile_size_mismatch` when the batch has another tile size and `confirm_tile_size` is not true."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Error" }
   /api/detection/stop:
     post:
@@ -74,8 +89,8 @@ paths:
       description: |
         Stops the worker if it is still running and saves end time, counts and the
         line-run verdict. Also saves the run when the video source has already ended on
-        its own. A run cut short by a worker error (camera lost, model crash) is saved
-        with `status: incomplete` and no verdict.
+        its own. A run cut short by a worker error (camera lost, model crash) or one that
+        processed zero frames is saved with `status: incomplete` and no verdict.
       operationId: stopDetection
       responses:
         "200":
@@ -130,9 +145,13 @@ paths:
       summary: Inspect one tile photo
       description: |
         Runs the model on one photo and returns the verdict, detections and an annotated
-        JPEG. Overlapping boxes (IoU > 0.5) are merged and detections below the
-        detection threshold are dropped before the verdict. Uploads larger than
-        `CERAFLAW_MAX_UPLOAD_MB` (default 20) get 413.
+        JPEG. Accepts JPEG, PNG and HEIC with EXIF orientation applied. The photo quality
+        gate first checks size (>= 320 px), exposure, blur and one-tile framing; a
+        failed gate returns `verdict: RETAKE` with a plain `reason` and saves nothing.
+        A supervisor can pass `override_by` and `override_reason` to continue and store
+        the override. Same-class boxes merge at IoU >= 0.3 or by containment, any-class
+        boxes at IoU > 0.5. Uploads larger than `CERAFLAW_MAX_UPLOAD_MB` (default 20) get
+        413.
       operationId: inspectImage
       requestBody:
         required: true
@@ -140,30 +159,40 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              required: [image]
+              required: [image, operator]
               properties:
                 image: { type: string, format: binary }
                 batch_id: { type: string, default: SPOT-CHECK }
                 tile_size: { type: string, default: 60x60 }
+                operator: { type: string, minLength: 1, maxLength: 100 }
+                station: { type: string, maxLength: 100, description: Device name; defaults to CERAFLAW_STATION_NAME. }
                 save: { type: string, default: "true", description: "`false` does not save to history." }
+                is_demo: { type: string, description: "`true` marks the result as demo data." }
+                override_by: { type: string, description: Supervisor override of a RETAKE. }
+                override_reason: { type: string, description: Required with `override_by` to override a RETAKE. }
           application/json:
             schema:
               type: object
-              required: [image_base64]
+              required: [image_base64, operator]
               properties:
-                image_base64: { type: string, description: Base64 JPEG or PNG, optionally a data URL. }
+                image_base64: { type: string, description: "Base64 JPEG, PNG or HEIC, optionally a data URL." }
                 batch_id: { type: string, default: SPOT-CHECK }
                 tile_size: { type: string, default: 60x60 }
+                operator: { type: string, minLength: 1, maxLength: 100 }
+                station: { type: string, maxLength: 100 }
                 save: { type: boolean, default: true }
+                is_demo: { type: boolean, default: false }
+                override_by: { type: string }
+                override_reason: { type: string }
       responses:
         "200":
-          description: Spot-check result.
+          description: "Spot-check result, or a RETAKE with `inspection_id: null` and `saved: false`."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SpotCheckResult" }
-        "400": { $ref: "#/components/responses/Error" }
+        "400": { $ref: "#/components/responses/Error", description: "Invalid image, missing operator, invalid batch ID or field." }
         "413": { $ref: "#/components/responses/Error" }
-        "500": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error", description: "Inference failed or the class list is empty." }
   /api/models:
     get:
       tags: [models]
@@ -265,12 +294,112 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Thresholds" }
         "409": { $ref: "#/components/responses/Error" }
+  /api/settings/alerts:
+    get:
+      tags: [settings]
+      summary: Current alert threshold rules
+      operationId: getAlertRules
+      responses:
+        "200":
+          description: Alert rules in use.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertRules" }
+    put:
+      tags: [settings]
+      summary: Change alert threshold rules
+      description: Partial update; saved in the database and kept across restarts.
+      operationId: updateAlertRules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                enabled: { type: boolean }
+                batch_fail_rate_pct: { type: number, exclusiveMinimum: 0, maximum: 100 }
+                batch_min_records: { type: integer, minimum: 1 }
+                line_defect_limit: { type: integer, minimum: 1 }
+                crack_alert: { type: boolean }
+      responses:
+        "200":
+          description: Alert rules now in use.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertRules" }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [settings]
+      summary: Reset alert rules to CERAFLAW_* environment values
+      operationId: resetAlertRules
+      responses:
+        "200":
+          description: Alert rules now in use.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertRules" }
+  /api/alerts:
+    get:
+      tags: [alerts]
+      summary: List alerts in the inbox
+      operationId: listAlerts
+      parameters:
+        - { name: acknowledged, in: query, schema: { type: boolean } }
+        - { name: resolved, in: query, schema: { type: boolean } }
+        - { name: batch_id, in: query, schema: { type: string } }
+        - { name: rule, in: query, schema: { type: string, enum: [batch_fail_rate, line_defect_limit, crack_detected] } }
+        - { name: severity, in: query, schema: { type: string, enum: [warning, critical] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: Alerts list and unacknowledged count.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  alerts:
+                    type: array
+                    items: { $ref: "#/components/schemas/Alert" }
+                  unacknowledged_count: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/alerts/{id}/acknowledge:
+    post:
+      tags: [alerts]
+      summary: Acknowledge an alert
+      operationId: acknowledgeAlert
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [acknowledged_by]
+              properties:
+                acknowledged_by: { type: string, minLength: 1, maxLength: 100 }
+                comment: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: Acknowledged alert.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Alert" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /api/analytics/summary:
     get:
       tags: [history]
       summary: KPI summary
-      description: Counts by final verdict. `pass_rate` is PASS / (PASS + FAIL) x 100; open REVIEWs, incomplete and running runs are counted separately.
+      description: Counts by final verdict. `pass_rate` is PASS / (PASS + FAIL) x 100; open REVIEWs, incomplete and running runs are counted separately. Deleted and demo records are excluded unless `include_demo=true`.
       operationId: getSummary
+      parameters:
+        - { name: include_demo, in: query, schema: { type: boolean, default: false } }
       responses:
         "200":
           description: Summary.
@@ -322,9 +451,14 @@ paths:
   /api/history/export:
     get:
       tags: [history]
-      summary: Export all inspections as CSV
-      description: Every row, never truncated, with status, AI verdict, rule version and model.
+      summary: Export inspections as CSV
+      description: Visible rows, never truncated, with status, AI and final verdict, operator, station, shift, demo flag, model and rule version. Deleted rows are excluded; demo rows are excluded unless `include_demo=true`.
       operationId: exportHistory
+      parameters:
+        - { name: batch_id, in: query, schema: { type: string } }
+        - { name: verdict, in: query, schema: { type: string, enum: [PASS, REVIEW, FAIL, INCOMPLETE] } }
+        - { name: include_demo, in: query, schema: { type: boolean, default: false } }
+        - { name: include_deleted, in: query, schema: { type: boolean, default: false } }
       responses:
         "200":
           description: CSV attachment `ceraflaw-history.csv`.
@@ -335,12 +469,18 @@ paths:
     get:
       tags: [history]
       summary: List saved inspections
-      description: Newest first. Filter by final verdict, status or exact batch ID, and page with `limit` and `offset`.
+      description: Newest first. Filter by final verdict, status, normalised batch ID (matches old spellings too), shift, shift date and start date range, and page with `limit` and `offset`. Deleted and demo rows are hidden unless asked for.
       operationId: listHistory
       parameters:
         - { name: verdict, in: query, schema: { type: string, enum: [PASS, REVIEW, FAIL, INCOMPLETE] } }
         - { name: status, in: query, schema: { type: string, enum: [running, completed, incomplete] } }
         - { name: batch_id, in: query, schema: { type: string } }
+        - { name: shift, in: query, schema: { type: string } }
+        - { name: shift_date, in: query, schema: { type: string, format: date } }
+        - { name: date_from, in: query, schema: { type: string }, description: "YYYY-MM-DD or ISO 8601 UTC time." }
+        - { name: date_to, in: query, schema: { type: string }, description: "YYYY-MM-DD (whole day inclusive) or ISO 8601 UTC time." }
+        - { name: include_demo, in: query, schema: { type: boolean, default: false } }
+        - { name: include_deleted, in: query, schema: { type: boolean, default: false } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 500 } }
         - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
       responses:
@@ -354,10 +494,295 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
     delete:
       tags: [history]
-      summary: Delete all saved inspections
+      summary: Purge all history (guarded)
+      description: Only works when `CERAFLAW_ALLOW_PURGE=true`. Writes a full CSV export first and returns its path.
       operationId: clearHistory
       responses:
-        "204": { description: History cleared. }
+        "200":
+          description: History cleared after export.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exported, deleted]
+                properties:
+                  exported: { type: string }
+                  deleted: { type: integer }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/inspections/{id}/reopen:
+    post:
+      tags: [history]
+      summary: Reopen a resolved REVIEW
+      description: Sets `final_verdict` back to REVIEW, clears the resolution fields and logs the event. `ai_verdict` never changes.
+      operationId: reopenInspection
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, reopened_by]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+                reopened_by: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "200":
+          description: The reopened inspection.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Inspection" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/inspections/{id}:
+    delete:
+      tags: [history]
+      summary: Soft delete one inspection
+      description: Moves the record to Deleted items for 30 days. It is hidden from history, KPIs, batches and exports. Restore with POST /api/inspections/{id}/restore.
+      operationId: deleteInspection
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, deleted_by]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+                deleted_by: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "200":
+          description: The soft-deleted inspection, with `deleted_at` set.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Inspection" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error", description: Already deleted. }
+  /api/inspections/{id}/restore:
+    post:
+      tags: [history]
+      summary: Restore a soft-deleted inspection
+      operationId: restoreInspection
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: The restored inspection.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Inspection" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error", description: "Not deleted, or older than 30 days." }
+  /api/inspections/{id}/batch:
+    post:
+      tags: [history]
+      summary: Correct the batch ID of one inspection
+      description: Normalises the new ID and keeps the old value, who changed it and why in `batch_corrections`.
+      operationId: correctBatch
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [batch_id, corrected_by]
+              properties:
+                batch_id: { type: string, minLength: 1 }
+                corrected_by: { type: string, minLength: 1, maxLength: 100 }
+                reason: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: The corrected inspection.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Inspection" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/inspections/{id}/demo:
+    post:
+      tags: [history]
+      summary: Mark or unmark a record as demo data
+      operationId: markDemo
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [is_demo]
+              properties:
+                is_demo: { type: boolean }
+      responses:
+        "200":
+          description: The updated inspection.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Inspection" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/inspections/{id}/takeover:
+    post:
+      tags: [history]
+      summary: Take over a running inspection at shift change
+      description: Sets the current operator and stores who took over and when.
+      operationId: takeoverInspection
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [operator]
+              properties:
+                operator: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "200":
+          description: The updated inspection.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Inspection" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error", description: Not running. }
+  /api/inspections/{id}/image:
+    get:
+      tags: [history]
+      summary: Annotated JPEG evidence for a spot-check
+      operationId: getInspectionImage
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Annotated JPEG image.
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/batches/{batch_id}:
+    get:
+      tags: [batches]
+      summary: One batch view with all its records and disposition
+      description: Aggregates every production record of a batch (deleted and demo excluded unless `include_demo=true`) by verdict, station, shift and day, with one disposition (FAIL > REVIEW > INCOMPLETE > PASS) and its correction log.
+      operationId: getBatch
+      parameters:
+        - { name: batch_id, in: path, required: true, schema: { type: string } }
+        - { name: include_demo, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: Batch summary.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BatchView" }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/batches/merge:
+    post:
+      tags: [batches]
+      summary: Merge two batch IDs
+      description: Moves every record whose normalised batch ID is `source` to `target` and logs each correction.
+      operationId: mergeBatches
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, target, corrected_by]
+              properties:
+                source: { type: string }
+                target: { type: string }
+                corrected_by: { type: string }
+                reason: { type: string }
+      responses:
+        "200":
+          description: Merge result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  source: { type: string }
+                  target: { type: string }
+                  merged: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/handoff:
+    get:
+      tags: [handoff]
+      summary: Shift handoff summary for the previous shift
+      description: Shows the previous shift's inspections by verdict, defects by type, running runs, all open REVIEWs with age in shifts, incomplete runs and notes, rebuilt from stored records on any device.
+      operationId: getHandoff
+      parameters:
+        - { name: at, in: query, schema: { type: string, format: date-time }, description: "Time to compute the previous shift for; defaults to now (UTC)." }
+      responses:
+        "200":
+          description: Handoff summary.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Handoff" }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/notes:
+    get:
+      tags: [notes]
+      summary: List shift notes
+      operationId: listNotes
+      parameters:
+        - { name: batch_id, in: query, schema: { type: string } }
+        - { name: inspection_id, in: query, schema: { type: integer } }
+        - { name: carry_over, in: query, schema: { type: boolean } }
+      responses:
+        "200":
+          description: Notes, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Note" }
+        "400": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [notes]
+      summary: Add a shift note
+      operationId: addNote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, message, author]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+                message: { type: string, minLength: 1, maxLength: 2000 }
+                author: { type: string, minLength: 1, maxLength: 100 }
+                batch_id: { type: string }
+                inspection_id: { type: integer }
+                carry_over: { type: boolean, default: false }
+      responses:
+        "201":
+          description: The saved note.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/notes/{note_id}:
+    delete:
+      tags: [notes]
+      summary: Delete a note
+      operationId: deleteNote
+      parameters:
+        - { name: note_id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Note deleted. }
+        "404": { $ref: "#/components/responses/Error" }
   /:
     get:
       tags: [legacy]
@@ -424,6 +849,9 @@ components:
         inspection_id: { type: [integer, "null"], description: Record of the open run. }
         batch_id: { type: [string, "null"] }
         tile_size: { type: [string, "null"] }
+        operator: { type: [string, "null"] }
+        station: { type: [string, "null"] }
+        shift: { type: [string, "null"] }
         counts: { $ref: "#/components/schemas/Counts" }
         error:
           type: [string, "null"]
@@ -445,7 +873,7 @@ components:
         fail: { type: number, example: 0.6, description: FAIL from this confidence. }
         crack_always_fails: { type: boolean, description: Any crack is FAIL. }
         run_fail_defects: { type: integer, example: 5 }
-        rule_version: { type: string, example: 2026.12-1 }
+        rule_version: { type: string, example: 2026.12-2 }
         customised: { type: boolean, description: True when values were changed through the API. }
     Detection:
       type: object
@@ -457,21 +885,42 @@ components:
         bbox: { type: array, items: { type: number }, minItems: 4, maxItems: 4, description: "x1, y1, x2, y2 on the 1024x768 frame." }
     SpotCheckResult:
       type: object
+      required: [verdict, batch_id, tile_size]
       properties:
-        verdict: { type: string, enum: [PASS, REVIEW, FAIL] }
-        ai_verdict: { type: string, enum: [PASS, REVIEW, FAIL] }
+        verdict: { type: string, enum: [PASS, REVIEW, FAIL, RETAKE] }
+        ai_verdict: { type: [string, "null"], enum: [PASS, REVIEW, FAIL, null] }
         counts: { $ref: "#/components/schemas/Counts" }
         total_defects: { type: integer }
         detections: { type: array, items: { $ref: "#/components/schemas/Detection" } }
-        rule_version: { type: string }
+        rule_version: { type: string, example: 2026.12-2 }
         thresholds: { $ref: "#/components/schemas/Thresholds" }
         model: { type: string }
         model_sha256: { type: [string, "null"] }
         batch_id: { type: string }
         tile_size: { type: string }
-        inspection_id: { type: [integer, "null"], description: Null when `save` was false. }
-        inference_ms: { type: number }
-        annotated_image_base64: { type: string }
+        inspection_id: { type: [integer, "null"], description: Null when `save` was false or the result was RETAKE. }
+        saved: { type: boolean, description: False for RETAKE and when `save` is false. }
+        reason: { type: [string, "null"], description: Plain reason for a RETAKE. }
+        quality:
+          type: object
+          properties:
+            ok: { type: boolean }
+            reason: { type: [string, "null"] }
+            blur_score: { type: number }
+            mean_brightness: { type: number }
+            tiles: { type: integer }
+        retake_override:
+          type: [object, "null"]
+          properties:
+            by: { type: string }
+            reason: { type: string }
+        operator: { type: string }
+        station: { type: string }
+        shift: { type: string }
+        shift_date: { type: string, format: date }
+        is_demo: { type: boolean }
+        inference_ms: { type: number, description: Missing on a RETAKE. }
+        annotated_image_base64: { type: string, description: Empty on a RETAKE. }
     Summary:
       type: object
       properties:
@@ -493,7 +942,7 @@ components:
         id: { type: integer }
         batch_id: { type: string }
         tile_size: { type: string }
-        started_at: { type: string, format: date-time, description: UTC, ISO 8601, seconds precision. }
+        started_at: { type: string, format: date-time, description: "UTC, ISO 8601, seconds precision." }
         ended_at: { type: [string, "null"], format: date-time, description: Null while running or if the backend stopped before the run was finished. }
         edge_chipping_count: { type: integer }
         surface_defect_count: { type: integer }
@@ -515,14 +964,127 @@ components:
         resolved_by: { type: [string, "null"] }
         resolved_at: { type: [string, "null"], format: date-time }
         resolution_reason: { type: [string, "null"] }
+        operator: { type: [string, "null"] }
+        station: { type: [string, "null"] }
+        shift: { type: [string, "null"] }
+        shift_date: { type: [string, "null"], format: date }
+        is_demo: { type: integer, enum: [0, 1] }
+        image_path: { type: [string, "null"] }
+        deleted_at: { type: [string, "null"], format: date-time }
+        deleted_by: { type: [string, "null"] }
+        delete_reason: { type: [string, "null"] }
+        taken_over_by: { type: [string, "null"] }
+        taken_over_at: { type: [string, "null"], format: date-time }
+        retake_override_by: { type: [string, "null"] }
+        retake_override_reason: { type: [string, "null"] }
+    BatchView:
+      type: object
+      properties:
+        batch_id: { type: string }
+        disposition: { type: [string, "null"], enum: [PASS, REVIEW, FAIL, INCOMPLETE, null] }
+        message: { type: [string, "null"], description: "No production records when the batch has only demo or deleted rows." }
+        records: { type: array, items: { $ref: "#/components/schemas/Inspection" } }
+        verdict_counts:
+          type: object
+          properties:
+            PASS: { type: integer }
+            REVIEW: { type: integer }
+            FAIL: { type: integer }
+            INCOMPLETE: { type: integer }
+        open_reviews: { type: array, items: { type: integer } }
+        tile_sizes: { type: array, items: { type: string } }
+        by_station: { type: object, additionalProperties: true }
+        by_shift: { type: object, additionalProperties: true }
+        by_day: { type: object, additionalProperties: true }
+        corrections: { type: array, items: { type: object, additionalProperties: true } }
+    Note:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        message: { type: string }
+        author: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        batch_id: { type: [string, "null"] }
+        inspection_id: { type: [integer, "null"] }
+        carry_over: { type: integer, enum: [0, 1] }
+    AlertRules:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        batch_fail_rate_pct: { type: number }
+        batch_min_records: { type: integer }
+        line_defect_limit: { type: integer }
+        crack_alert: { type: boolean }
+        customised: { type: boolean }
+    Alert:
+      type: object
+      properties:
+        id: { type: integer }
+        rule: { type: string, enum: [batch_fail_rate, line_defect_limit, crack_detected] }
+        severity: { type: string, enum: [warning, critical] }
+        message: { type: string }
+        batch_id: { type: [string, "null"] }
+        inspection_id: { type: [integer, "null"] }
+        station: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        acknowledged_at: { type: [string, "null"], format: date-time }
+        acknowledged_by: { type: [string, "null"] }
+        ack_comment: { type: [string, "null"] }
+        resolved_at: { type: [string, "null"], format: date-time }
+    Handoff:
+      type: object
+      properties:
+        shift:
+          type: object
+          properties:
+            name: { type: string }
+            date: { type: string, format: date }
+            starts_at: { type: string, format: date-time }
+            ends_at: { type: string, format: date-time }
+        inspections_by_verdict:
+          type: object
+          properties:
+            PASS: { type: integer }
+            REVIEW: { type: integer }
+            FAIL: { type: integer }
+            INCOMPLETE: { type: integer }
+        defects_by_type: { $ref: "#/components/schemas/Counts" }
+        running: { type: array, items: { $ref: "#/components/schemas/Inspection" } }
+        open_reviews:
+          type: array
+          items:
+            allOf:
+              - { $ref: "#/components/schemas/Inspection" }
+              - type: object
+                properties:
+                  age_shifts: { type: integer }
+        incomplete_runs: { type: array, items: { $ref: "#/components/schemas/Inspection" } }
+        notes: { type: array, items: { $ref: "#/components/schemas/Note" } }
+        message: { type: [string, "null"], example: No inspections this shift }
+        generated_at: { type: string, format: date-time }
     Error:
       type: object
       required: [error]
       properties:
         error: { type: string, example: Detection is already running }
+        warning: { type: string, example: tile_size_mismatch }
+        existing_tile_sizes:
+          type: array
+          items: { type: string }
+          description: Present with a `tile_size_mismatch` warning.
   responses:
     Error:
       description: Error with a human-readable message.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Optional. Required on every /api/* route except /api/health when CERAFLAW_API_KEY is set.
+security:
+  - ApiKey: []
+  - {}

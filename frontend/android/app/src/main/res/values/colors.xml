@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch screen background. Generated assets: tool/brand/generate_icons.py -->
+    <color name="ceraflaw_splash">#1C3657</color>
+</resources>

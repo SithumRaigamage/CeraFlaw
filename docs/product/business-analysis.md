@@ -7,7 +7,7 @@
 
 ## 1. Executive Problem Statement
 
-Ceramic tile manufacturers and distributors lose **3%–7% of batch revenue** to undetected surface cracks, edge chipping, and glaze defects—or to inconsistent manual visual inspection caused by operator fatigue across 8-hour shifts.
+Ceramic tile manufacturers and distributors lose **an estimated 3%–7% of batch revenue** (hypothesis; validate with customer data before using in marketing) to undetected surface cracks, edge chipping, and glaze defects—or to inconsistent manual visual inspection caused by operator fatigue across 8-hour shifts.
 
 - **AS-IS (Manual / Legacy):** Inspectors stand beside a moving conveyor or sort pallets by eye, logging counts on paper clipboards or isolated spreadsheets. There is no photographic evidence, no consistent defect taxonomy, and no mobile tool for warehouse spot-checks.
 - **TO-BE (CeraFlaw):** A unified AI inspection platform that pairs **fixed-camera conveyor line stations** with **mobile smartphone spot-checks**, producing instant `PASS` / `REVIEW` / `FAIL` verdicts, real-time defect counts, Pareto analytics, and exportable audit CSVs.
@@ -45,9 +45,9 @@ flowchart LR
 
 | Dimension | AS-IS (Manual QC) | TO-BE (CeraFlaw) |
 |---|---|---|
-| **Inspection Speed** | Fatigue-limited (~15–25 tiles/min) | Real-time AI (~17 ms/frame with `model_n.pt`) |
+| **Inspection Speed** | Fatigue-limited (~15–25 tiles/min, estimate) | Real-time AI (indicative ~17 ms/frame with `model_n.pt` on desktop CPU; re-measure per machine) |
 | **Mobile Spot-Checks** | Paper notes, no bounding-box proof | Phone camera / upload -> instant annotated verdict |
-| **Batch Traceability** | Paper tally sheets | SQLite history + searchable Batch ID + CSV export |
+| **Batch Traceability** | Paper tally sheets | SQLite history + normalised batch ID search and batch view + CSV export endpoint (file save in the app is still open) |
 | **Defect Taxonomy** | Subjective per inspector | Standardized: `edge-chipping`, `surface-defect`, `line/crack` |
 | **Multi-Platform Access** | None (single PC) | iOS, Android, macOS, Windows, Linux, and Web |
 

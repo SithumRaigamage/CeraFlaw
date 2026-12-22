@@ -11,7 +11,7 @@
 | Level | Backend (pytest) | App (flutter_test) |
 |---|---|---|
 | Unit | `test_tracker.py` (ID assignment, forgetting), `test_detector.py` (class mapping, line counting, once-only counting, motion helper), `test_db.py` (insert, finish, list, clear) | `api_test.dart` (requests, JSON parsing, backend errors, offline backend) |
-| Component | `test_worker.py` (thread lifecycle, video end, camera failure, error capture) with a fake capture and scripted predictor | Screen tests: `home_screen_test.dart`, `history_screen_test.dart`, `settings_and_notes_test.dart` |
+| Component | `test_worker.py` (thread lifecycle, video end, camera failure, error capture) with a fake capture and scripted predictor | Screen tests: `app_shell_test.dart`, `history_screen_test.dart`, `settings_and_notes_test.dart`, `accessibility_test.dart`, `design_audit_test.dart`, `sprint1_screens_test.dart` |
 | Integration | `test_app.py` (every route through Flask's test client with an injected worker and in-memory database) | `inspection_flow_test.dart` (start, live counts, finish, history) against `FakeBackend` |
 | End to end | Manual: run the backend on `tests/data/sample.mp4` and the app on a desktop | Manual, see checklist below |
 

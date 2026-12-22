@@ -8,10 +8,51 @@ class AppSizes {
 
   /// Width at which the shell switches from bottom navigation to a rail.
   static const wideBreakpoint = 720.0;
+
+  /// Widest a form or settings column grows on desktop, so fields and
+  /// lists stay easy to scan instead of stretching across the screen.
+  static const readableWidth = 880.0;
+
+  /// List padding that centres content at [maxWidth] inside [available]
+  /// width while keeping the whole page scrollable.
+  static EdgeInsets readablePadding(
+    double available, {
+    double maxWidth = readableWidth,
+    double gutter = 16,
+  }) {
+    final side =
+        available > maxWidth + gutter * 2 ? (available - maxWidth) / 2 : gutter;
+    return EdgeInsets.fromLTRB(side, gutter, side, gutter);
+  }
 }
 
 class AppColors {
-  static const brandSeed = Color(0xFF0F4C5C);
+  /// Steel navy from the app mark. Deliberately dark and desaturated so the
+  /// chrome stays quiet and the verdict and defect hues are what stand out.
+  static const brandSeed = Color(0xFF24466E);
+
+  /// Accent from the mark's viewfinder brackets (decoration only, never text).
+  static const scan = Color(0xFF5CC8FF);
+
+  // Neutral surfaces: warm porcelain by day, kiln-dark at night.
+  static const porcelain = Color(0xFFF6F5F2);
+  static const porcelainHigh = Color(0xFFFFFFFF);
+  static const kiln = Color(0xFF0D131B);
+  static const kilnHigh = Color(0xFF151E2A);
+  static const outlineLight = Color(0xFFDDE1E6);
+  static const outlineDark = Color(0xFF263345);
+
+  // Brand field used behind the mark (hero, About card, launch screen).
+  static const brandTop = Color(0xFF24466E);
+  static const brandBottom = Color(0xFF14263F);
+
+  /// Solid launch-screen navy shared with the native splash screens.
+  static const splash = Color(0xFF1C3657);
+  static const brandGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [brandTop, brandBottom],
+  );
 
   // Defect classes. Each class also has its own marker shape (see
   // [DefectStyle]) so the colours never carry meaning on their own.
@@ -25,6 +66,7 @@ class AppColors {
   static const fail = Color(0xFFDC2626);
   static const incomplete = Color(0xFF64748B); // Slate
   static const running = Color(0xFF0072B2); // Blue
+  static const retake = Color(0xFF0E7490); // Cyan
 
   static Color forVerdict(String verdict) => VerdictStyle.of(verdict).color;
 }
@@ -102,12 +144,24 @@ class VerdictStyle {
     guidance: 'Counts are still coming in.',
   );
 
+  static const retake = VerdictStyle._(
+    key: 'RETAKE',
+    color: AppColors.retake,
+    onLight: Color(0xFF155E75),
+    onDark: Color(0xFF67E8F9),
+    icon: Icons.camera_alt_outlined,
+    headline: 'Retake photo',
+    guidance:
+        'This photo cannot be judged. Check the reason and take it again.',
+  );
+
   /// Unknown values fall back to FAIL so nothing unrecognised looks safe.
   static VerdictStyle of(String verdict) => switch (verdict.toUpperCase()) {
         'PASS' => pass,
         'REVIEW' => review,
         'INCOMPLETE' => incomplete,
         'RUNNING' => running,
+        'RETAKE' => retake,
         _ => fail,
       };
 
@@ -171,37 +225,191 @@ class AppTheme {
 
   static ThemeData dark() => _build(Brightness.dark);
 
+  static ColorScheme _scheme(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final base = ColorScheme.fromSeed(
+      seedColor: AppColors.brandSeed,
+      brightness: brightness,
+    );
+    return base.copyWith(
+      // Pin the brand colour itself in light mode; use a pale steel tone on
+      // dark so filled buttons keep a strong contrast with their label.
+      primary: dark ? const Color(0xFFA8C8F0) : AppColors.brandSeed,
+      onPrimary: dark ? const Color(0xFF0B1E33) : Colors.white,
+      primaryContainer:
+          dark ? const Color(0xFF1E3A5C) : const Color(0xFFD6E4F7),
+      onPrimaryContainer:
+          dark ? const Color(0xFFD6E4F7) : const Color(0xFF0B1E33),
+      surface: dark ? AppColors.kiln : AppColors.porcelain,
+      surfaceContainerLowest: dark ? const Color(0xFF090E14) : Colors.white,
+      surfaceContainerLow: dark ? AppColors.kilnHigh : AppColors.porcelainHigh,
+      surfaceContainer:
+          dark ? const Color(0xFF18222F) : const Color(0xFFF0EFEB),
+      surfaceContainerHigh:
+          dark ? const Color(0xFF1D2836) : const Color(0xFFEAE9E4),
+      surfaceContainerHighest:
+          dark ? const Color(0xFF243142) : const Color(0xFFE3E2DD),
+      outlineVariant: dark ? AppColors.outlineDark : AppColors.outlineLight,
+    );
+  }
+
   static ThemeData _build(Brightness brightness) {
     final dark = brightness == Brightness.dark;
+    final scheme = _scheme(brightness);
     const minSize = Size(64, AppSizes.minTarget);
-    return ThemeData(
+    final radius = BorderRadius.circular(12);
+    final base = ThemeData(
       useMaterial3: true,
-      colorSchemeSeed: AppColors.brandSeed,
+      colorScheme: scheme,
       brightness: brightness,
-      scaffoldBackgroundColor:
-          dark ? const Color(0xFF0E1419) : const Color(0xFFF4F7F9),
+    );
+    final text = base.textTheme.copyWith(
+      // Big numbers and verdicts: heavier and tighter for 1 m reading.
+      headlineMedium: base.textTheme.headlineMedium
+          ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.5),
+      headlineSmall: base.textTheme.headlineSmall
+          ?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.25),
+      titleLarge:
+          base.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+      titleMedium:
+          base.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+      labelLarge:
+          base.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+    );
+
+    return base.copyWith(
+      scaffoldBackgroundColor: scheme.surface,
       materialTapTargetSize: MaterialTapTargetSize.padded,
+      textTheme: text,
+      appBarTheme: AppBarTheme(
+        backgroundColor: scheme.surface,
+        foregroundColor: scheme.onSurface,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        elevation: 0,
+        centerTitle: false,
+        titleTextStyle: text.titleLarge?.copyWith(
+          color: scheme.onSurface,
+          fontSize: 21,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.2,
+        ),
+        shape: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+      ),
       cardTheme: CardThemeData(
         elevation: 0,
+        color: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: dark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 72,
+        backgroundColor: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: scheme.primaryContainer,
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => text.labelMedium!.copyWith(
+            fontSize: 12,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? scheme.onSurface
+                : scheme.onSurfaceVariant,
+          ),
+        ),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? scheme.onPrimaryContainer
+                : scheme.onSurfaceVariant,
           ),
         ),
       ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        indicatorColor: scheme.primaryContainer,
+        selectedIconTheme: IconThemeData(color: scheme.onPrimaryContainer),
+        unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
+        selectedLabelTextStyle: text.labelMedium?.copyWith(
+          fontSize: 12,
+          color: scheme.onSurface,
+          fontWeight: FontWeight.w700,
+        ),
+        unselectedLabelTextStyle: text.labelMedium?.copyWith(
+          fontSize: 12,
+          color: scheme.onSurfaceVariant,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(minimumSize: minSize),
+        style: FilledButton.styleFrom(
+          minimumSize: minSize,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+        ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(minimumSize: minSize),
+        style: OutlinedButton.styleFrom(
+          minimumSize: minSize,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          side: BorderSide(color: scheme.outline),
+        ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(minimumSize: minSize),
+        style: TextButton.styleFrom(
+          minimumSize: minSize,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+        ),
       ),
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(minimumSize: minSize),
       ),
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: dark ? scheme.surfaceContainerLowest : Colors.white,
+        border: OutlineInputBorder(borderRadius: radius),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: radius,
+          borderSide: BorderSide(color: scheme.outline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: radius,
+          borderSide: BorderSide(color: scheme.primary, width: 2),
+        ),
+      ),
+      listTileTheme: const ListTileThemeData(minVerticalPadding: 12),
+      dialogTheme: DialogThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: radius),
+      ),
+      tooltipTheme: TooltipThemeData(
+        waitDuration: const Duration(milliseconds: 400),
+        decoration: BoxDecoration(
+          color: dark ? const Color(0xFFE3E2DD) : const Color(0xFF1B2533),
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
     );
   }
 }
@@ -210,7 +418,9 @@ class AppTheme {
 /// wider so it can be hit with work gloves.
 ButtonStyle gloveButtonStyle() => FilledButton.styleFrom(
       minimumSize: const Size(160, AppSizes.gloveTarget),
-      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+      // Name the Material typeface so plain button labels keep it everywhere.
+      textStyle: const TextStyle(
+          fontSize: 16, fontWeight: FontWeight.w600, fontFamily: 'Roboto'),
     );
 
 /// Compact pill for lists and tables. Carries an icon so the verdict is

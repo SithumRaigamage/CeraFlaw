@@ -11,7 +11,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from typing import Any
 
-RULE_VERSION = "2026.12-1"
+RULE_VERSION = "2026.12-2"
 
 PASS = "PASS"
 REVIEW = "REVIEW"
@@ -88,12 +88,34 @@ def iou(a: Sequence[float], b: Sequence[float]) -> float:
     return inter / (area_a + area_b - inter)
 
 
+def _containment(a: Sequence[float], b: Sequence[float]) -> float:
+    """Overlap area divided by the smaller box area (rule V20)."""
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+    if inter == 0.0:
+        return 0.0
+    area_a = (a[2] - a[0]) * (a[3] - a[1])
+    area_b = (b[2] - b[0]) * (b[3] - b[1])
+    smaller = min(area_a, area_b)
+    return inter / smaller if smaller > 0 else 0.0
+
+
+def _same_defect(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
+    # any class: strong overlap (IoU > 0.5, rule V4). Same class: lower overlap or
+    # one box mostly inside the other (rule V20), so a split crack is counted once.
+    if iou(a["bbox"], b["bbox"]) > 0.5:
+        return True
+    if a.get("type") != b.get("type"):
+        return False
+    return iou(a["bbox"], b["bbox"]) >= 0.3 or _containment(a["bbox"], b["bbox"]) >= 0.8
+
+
 def merge_overlaps(detections: Iterable[dict], threshold: float = 0.5) -> list[dict]:
-    """Merge boxes that overlap with IoU > ``threshold`` (any class), keeping the
-    higher-confidence one (rule V4)."""
+    """Merge boxes for the same defect, keeping the higher-confidence one"""
     kept: list[dict] = []
     for det in sorted(detections, key=lambda d: d["confidence"], reverse=True):
-        if all(iou(det["bbox"], k["bbox"]) <= threshold for k in kept):
+        if all(not _same_defect(det, k) for k in kept):
             kept.append(det)
     return kept
 

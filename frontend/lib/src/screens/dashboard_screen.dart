@@ -1,10 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
+import '../api/ceraflaw_api.dart';
 import '../app_scope.dart';
 import '../models/analytics_summary.dart';
 import '../theme/app_theme.dart';
 import '../widgets/backend_status.dart';
+import '../widgets/brand_mark.dart';
+import '../widgets/offline_help.dart';
+import 'handoff_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -37,11 +41,53 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
   }
 
+  Widget _offlineCard(BuildContext context, Object? error) {
+    return Card(
+      key: const ValueKey('dashboard-offline'),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            const Icon(Icons.cloud_off, size: 36),
+            const SizedBox(height: 8),
+            Text(
+              error is ApiException ? error.message : 'Backend offline',
+              textAlign: TextAlign.center,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              errorAdvice(context, error),
+              key: const ValueKey('dashboard-offline-advice'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            OfflineActions(onRetry: _refresh),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('CeraFlaw QC'),
+        title: Row(
+          children: [
+            if (MediaQuery.sizeOf(context).width < AppSizes.wideBreakpoint) ...[
+              const BrandMark(size: 32),
+              const SizedBox(width: 10),
+            ],
+            const Flexible(
+              child: Text('CeraFlaw QC', overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
         actions: [
           const Padding(
             padding: EdgeInsets.only(right: 8),
@@ -66,7 +112,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Offline comes first so phones see it without scrolling.
+            FutureBuilder<AnalyticsSummary>(
+              future: _summaryFuture,
+              builder: (context, snapshot) {
+                if (!snapshot.hasError) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _offlineCard(context, snapshot.error),
+                );
+              },
+            ),
             _HeroBanner(onNavigateToInspect: widget.onNavigateToInspect),
+            const SizedBox(height: 12),
+            Card(
+              key: const ValueKey('handoff-card'),
+              child: ListTile(
+                leading: const Icon(Icons.swap_horiz),
+                title: const Text('Shift handoff'),
+                subtitle: const Text(
+                    'Last shift summary, open reviews, running runs and notes'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const HandoffScreen()),
+                ),
+              ),
+            ),
             const SizedBox(height: 16),
             FutureBuilder<AnalyticsSummary>(
               future: _summaryFuture,
@@ -77,30 +148,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: Center(child: CircularProgressIndicator()),
                   );
                 }
-                if (snapshot.hasError) {
-                  return Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        children: [
-                          const Icon(Icons.cloud_off, size: 36),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Backend offline — connect in Settings or start local server.',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          const SizedBox(height: 12),
-                          OutlinedButton.icon(
-                            onPressed: _refresh,
-                            icon: const Icon(Icons.refresh),
-                            label: const Text('Retry'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
+                // Shown at the top of the list instead (see below).
+                if (snapshot.hasError) return const SizedBox.shrink();
 
                 final s = snapshot.data!;
                 if (s.totalInspections == 0) {
@@ -139,45 +188,94 @@ class _HeroBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Card(
-      color: cs.primaryContainer.withValues(alpha: 0.45),
+    final textTheme = Theme.of(context).textTheme;
+    final operator = AppScope.of(context).settings.operatorName;
+    final wide = MediaQuery.sizeOf(context).width >= AppSizes.wideBreakpoint;
+    const onBrand = Colors.white;
+    const onBrandMuted = Color(0xFFD6E4F7); // 10:1 on the brand field
+
+    final primary = FilledButton.icon(
+      style: gloveButtonStyle().merge(FilledButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.brandBottom,
+      )),
+      onPressed: () => onNavigateToInspect(0),
+      icon: const Icon(Icons.camera_alt_outlined),
+      label: const Text('Photo Spot-Check'),
+    );
+    final secondary = OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(160, AppSizes.gloveTarget),
+        foregroundColor: onBrand,
+        side: const BorderSide(color: onBrandMuted, width: 1.5),
+        textStyle: const TextStyle(
+            fontSize: 16, fontWeight: FontWeight.w600, fontFamily: 'Roboto'),
+      ),
+      onPressed: () => onNavigateToInspect(1),
+      icon: const Icon(Icons.videocam_outlined),
+      label: const Text('Start Line Station'),
+    );
+
+    return Container(
+      key: const ValueKey('dashboard-hero'),
+      // Line up with neighbouring Cards (default 4 px margin).
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: AppColors.brandGradient,
+        borderRadius: BorderRadius.circular(20),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
+        padding: EdgeInsets.all(wide ? 28 : 20),
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'AI Ceramic Tile Inspection',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.bold),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    operator.isEmpty
+                        ? 'Welcome to CeraFlaw'
+                        : 'Welcome back, $operator',
+                    style: textTheme.labelLarge?.copyWith(
+                      color: onBrandMuted,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'AI Ceramic Tile Inspection',
+                    style: textTheme.headlineSmall?.copyWith(
+                      color: onBrand,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Spot-check a tile photo in seconds, or watch the '
+                    'conveyor line and count every defect live.',
+                    style: textTheme.bodyMedium?.copyWith(color: onBrandMuted),
+                  ),
+                  const SizedBox(height: 20),
+                  if (wide)
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [primary, secondary],
+                    )
+                  else ...[
+                    primary,
+                    const SizedBox(height: 10),
+                    secondary,
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              'Run instant mobile photo spot-checks or monitor your production conveyor line in real time.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                FilledButton.icon(
-                  style: gloveButtonStyle(),
-                  onPressed: () => onNavigateToInspect(0),
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: const Text('Photo Spot-Check'),
-                ),
-                FilledButton.tonalIcon(
-                  style: gloveButtonStyle(),
-                  onPressed: () => onNavigateToInspect(1),
-                  icon: const Icon(Icons.videocam_outlined),
-                  label: const Text('Start Line Station'),
-                ),
-              ],
-            ),
+            if (wide) ...[
+              const SizedBox(width: 24),
+              const BrandMark(size: 112),
+            ],
           ],
         ),
       ),
@@ -246,12 +344,12 @@ class _KpiGrid extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context)
                               .textTheme
-                              .headlineSmall
+                              .headlineMedium
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 2),
                         Text(c.label,
-                            style: Theme.of(context).textTheme.bodySmall),
+                            style: Theme.of(context).textTheme.bodyMedium),
                       ],
                     ),
                   ),
@@ -360,11 +458,13 @@ class _VerdictMixCard extends StatelessWidget {
                       size: 18,
                       color: VerdictStyle.running.foreground(context)),
                   const SizedBox(width: 6),
-                  Text(
-                    summary.runningCount == 1
-                        ? '1 line run in progress'
-                        : '${summary.runningCount} line runs in progress',
-                    style: textTheme.bodyMedium,
+                  Expanded(
+                    child: Text(
+                      summary.runningCount == 1
+                          ? '1 line run in progress'
+                          : '${summary.runningCount} line runs in progress',
+                      style: textTheme.bodyMedium,
+                    ),
                   ),
                 ],
               ),

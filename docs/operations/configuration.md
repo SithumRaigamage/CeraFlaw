@@ -21,6 +21,12 @@ shell, a service manager or `docker run -e`).
 | `CERAFLAW_CRACK_ALWAYS_FAILS` | `false` | `true` makes any crack FAIL whatever its confidence (strict plants). |
 | `CERAFLAW_RUN_FAIL_DEFECTS` | `5` | A line run FAILs once this many defects are counted (interim rule until per-tile verdicts). |
 | `CERAFLAW_MAX_UPLOAD_MB` | `20` | Largest accepted spot-check upload; bigger requests get `413`. |
+| `CERAFLAW_STATION_NAME` | host name | Station name stored on every line run (CF-2505). |
+| `CERAFLAW_TIMEZONE` | `UTC` | IANA time zone used to assign shift names and dates. |
+| `CERAFLAW_SHIFTS` | `A=06:00-14:00,B=14:00-22:00,C=22:00-06:00` | Shift names and local times; overnight shifts belong to their start date. |
+| `CERAFLAW_BATCH_PATTERN` | empty | Optional regex that a normalised batch ID must match (CF-2504). |
+| `CERAFLAW_API_KEY` | empty | When set, every `/api/*` route except `/api/health` needs a matching `X-API-Key` header (CF-2509). |
+| `CERAFLAW_ALLOW_PURGE` | `false` | `true` allows `DELETE /api/history`; it writes a CSV export first (CF-2508). |
 | `CERAFLAW_LINE_X` | `512` | X position of the counting line in the 1024x768 frame. |
 | `CERAFLAW_LINE_OFFSET` | `15` | How close (px) a defect centre must come to the line to be counted. Increase if fast conveyors cause misses. |
 | `CERAFLAW_SHOW_WINDOW` | `0` | `1` opens an OpenCV preview window on the backend machine (Esc closes it and stops detection). |

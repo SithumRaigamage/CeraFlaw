@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:ceraflaw/src/api/ceraflaw_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,7 +19,8 @@ void main() {
   });
 
   test('start, status, stop and history round trip', () async {
-    final started = await api.startDetection(batchId: 'B1', tileSize: '60x60');
+    final started = await api.startDetection(
+        batchId: 'B1', tileSize: '60x60', operator: 'Nimal');
     expect(started.running, isTrue);
     backend.counts['surface_defect_count'] = 4;
     final status = await api.status();
@@ -29,9 +32,11 @@ void main() {
   });
 
   test('error message from the backend is surfaced', () async {
-    await api.startDetection(batchId: 'B1', tileSize: '60x60');
+    await api.startDetection(
+        batchId: 'B1', tileSize: '60x60', operator: 'Nimal');
     expect(
-      () => api.startDetection(batchId: 'B1', tileSize: '60x60'),
+      () => api.startDetection(
+          batchId: 'B1', tileSize: '60x60', operator: 'Nimal'),
       throwsA(isA<ApiException>()
           .having((e) => e.message, 'message', 'Detection is already running')
           .having((e) => e.statusCode, 'statusCode', 409)),
@@ -52,7 +57,8 @@ void main() {
   });
 
   test('line run reports live verdict, alert and final verdict', () async {
-    await api.startDetection(batchId: 'B2', tileSize: '60x60');
+    await api.startDetection(
+        batchId: 'B2', tileSize: '60x60', operator: 'Nimal');
     var status = await api.status();
     expect(status.liveVerdict, 'PASS');
     expect(status.alert, isFalse);
@@ -127,7 +133,8 @@ void main() {
     expect(updated.fail, 0.7);
     expect(updated.customised, isTrue);
 
-    await api.startDetection(batchId: 'B3', tileSize: '60x60');
+    await api.startDetection(
+        batchId: 'B3', tileSize: '60x60', operator: 'Nimal');
     expect(
       () => api.updateThresholds({'review': 0.5}),
       throwsA(
@@ -154,5 +161,59 @@ void main() {
     expect(t.copyWith(review: 0.7).isValid, isFalse);
     expect(t.copyWith(fail: 0.7).changesFrom(t), {'fail': 0.7});
     expect(t.changesFrom(t), isEmpty);
+  });
+
+  test('start sends the operator and requires one', () async {
+    await api.startDetection(
+        batchId: 'B1', tileSize: '60x60', operator: 'Nimal');
+    expect(backend.lastOperator, 'Nimal');
+    expect(backend.history.single['operator'], 'Nimal');
+    await api.stopDetection();
+    expect(
+      () => api.startDetection(batchId: 'B1', tileSize: '60x60', operator: ' '),
+      throwsA(isA<ApiException>()
+          .having((e) => e.statusCode, 'statusCode', 400)
+          .having((e) => e.message, 'message', 'operator is required')),
+    );
+  });
+
+  test('tile size mismatch asks for confirmation and can be confirmed',
+      () async {
+    await api.startDetection(
+        batchId: 'B9', tileSize: '60x60', operator: 'Nimal');
+    await api.stopDetection();
+    await expectLater(
+      api.startDetection(batchId: 'B9', tileSize: '30x30', operator: 'Nimal'),
+      throwsA(isA<ApiException>()
+          .having((e) => e.statusCode, 'statusCode', 409)
+          .having((e) => e.code, 'code', 'tile_size_mismatch')),
+    );
+    final confirmed = await api.startDetection(
+        batchId: 'B9',
+        tileSize: '30x30',
+        operator: 'Nimal',
+        confirmTileSize: true);
+    expect(confirmed.running, isTrue);
+  });
+
+  test('inspect image sends operator and parses a RETAKE response', () async {
+    backend.retakeNext = true;
+    final result = await api.inspectImage(
+      imageBytes: Uint8List.fromList([1, 2, 3]),
+      operator: 'Nimal',
+    );
+    expect(backend.lastOperator, 'Nimal');
+    expect(result.verdict, 'RETAKE');
+    expect(result.isRetake, isTrue);
+    expect(result.saved, isFalse);
+    expect(result.inspectionId, isNull);
+    expect(result.reason, contains('blurred'));
+    expect(result.quality?['ok'], isFalse);
+
+    expect(
+      () => api.inspectImage(imageBytes: Uint8List.fromList([1]), operator: ''),
+      throwsA(
+          isA<ApiException>().having((e) => e.statusCode, 'statusCode', 400)),
+    );
   });
 }

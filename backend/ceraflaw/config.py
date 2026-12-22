@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import socket
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -46,8 +47,28 @@ class Config:
     crack_always_fails: bool = field(default_factory=lambda: _flag("CRACK_ALWAYS_FAILS"))
     # interim line-run rule: a run FAILs once this many defects are counted
     run_fail_defects: int = field(default_factory=lambda: int(_env("RUN_FAIL_DEFECTS", "5")))
+    # alert rules (CF-1902, CF-1905)
+    alerts_enabled: bool = field(default_factory=lambda: _flag("ALERTS_ENABLED", "1"))
+    batch_fail_rate_pct: float = field(
+        default_factory=lambda: float(_env("BATCH_FAIL_RATE_PCT", "20.0"))
+    )
+    batch_min_records: int = field(default_factory=lambda: int(_env("BATCH_MIN_RECORDS", "5")))
+    line_defect_limit: int = field(default_factory=lambda: int(_env("LINE_DEFECT_LIMIT", "5")))
+    crack_alert: bool = field(default_factory=lambda: _flag("CRACK_ALERT", "1"))
     # largest accepted spot-check upload, in megabytes
     max_upload_mb: int = field(default_factory=lambda: int(_env("MAX_UPLOAD_MB", "20")))
+    # traceability (CF-2504, CF-2505, CF-2509, CF-2508)
+    station_name: str = field(
+        default_factory=lambda: _env("STATION_NAME", socket.gethostname() or "station")
+    )
+    timezone: str = field(default_factory=lambda: _env("TIMEZONE", "UTC"))
+    shifts: str = field(
+        default_factory=lambda: _env("SHIFTS", "A=06:00-14:00,B=14:00-22:00,C=22:00-06:00")
+    )
+    batch_pattern: str = field(default_factory=lambda: _env("BATCH_PATTERN", ""))
+    api_key: str = field(default_factory=lambda: _env("API_KEY", ""))
+    cors_origins: str = field(default_factory=lambda: _env("CORS_ORIGINS", "*"))
+    allow_purge: bool = field(default_factory=lambda: _flag("ALLOW_PURGE"))
     frame_width: int = 1024
     frame_height: int = 768
     # x position of the vertical counting line, and how close (px) a defect
