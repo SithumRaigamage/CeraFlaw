@@ -37,7 +37,7 @@ and keep the summary table in sync.
 | CF-503 | Clear all history | Should | Done |
 | CF-504 | Filter and search history | Should | Partial |
 | CF-505 | Export history to CSV | Should | Partial |
-| CF-506 | Delete a single inspection | Could | To do |
+| CF-506 | Delete a single inspection | Could | Done (via CF-2508) |
 | CF-507 | See defect trends over time | Could | To do |
 | CF-508 | See quality KPIs on a dashboard | Should | Partial |
 | CF-601 | Write shift notes | Should | Done |
@@ -250,7 +250,7 @@ and keep the summary table in sync.
 
 ### CF-506 Delete a single inspection
 
-*Priority:* Could · *Status:* To do
+*Priority:* Could · *Status:* Done via CF-2508 (`DELETE /api/inspections/{id}` with a reason, Deleted items and 30-day restore in the app)
 
 - When I delete one row and confirm, then only that inspection is removed (needs `DELETE /api/history/{id}`).
 

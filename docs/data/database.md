@@ -38,6 +38,13 @@ erDiagram
     string value "JSON"
     string updated_at
   }
+  HANDOFF_SNAPSHOTS {
+    int id PK
+    string shift
+    string shift_date
+    string generated_at
+    string summary "JSON"
+  }
 ```
 
 ## Schema
@@ -137,6 +144,14 @@ CREATE TABLE IF NOT EXISTS review_events (
 `carry_over` flag. `batch_corrections` keeps old and new batch IDs with who changed
 them. `review_events` logs REVIEW resolutions and reopens.
 
+`handoff_snapshots` keeps the handoff summary of each ended shift as JSON, one row per
+`(shift, shift_date)` (unique). The backend's handoff thread (`ceraflaw/handoff.py`,
+started by `__main__`) checks every minute and saves the shift that ended most recently
+if it is not saved yet (rule S7). Rows are never updated, so a saved handoff shows what
+the next shift was handed even if records change later. After downtime only the latest
+ended shift is saved; earlier shifts are still available live from
+`GET /api/handoff?at=...`.
+
 `settings` holds API-changed values as JSON. Today the only key is `thresholds`, the
 fields changed through `PUT /api/settings/thresholds`; they override the `CERAFLAW_*`
 defaults until `DELETE /api/settings/thresholds`.
@@ -165,6 +180,11 @@ from `ADDED_COLUMNS`. When `status` is first added, existing rows with
 and completed rows get `ai_verdict = final_verdict = verdict`. Older line-run verdicts
 keep the old any-defect rule and have `rule_version = NULL`. Running the migration
 again does nothing (`tests/test_db.py::test_upgrade_from_v1_marks_unfinished_runs_incomplete`).
+
+New tables (`notes`, `batch_corrections`, `review_events`, `alerts`,
+`handoff_snapshots`) are created with `CREATE TABLE IF NOT EXISTS` on every open, so an
+older database gets them on the first start
+(`tests/test_db.py::test_upgrade_adds_handoff_snapshots_table`).
 
 ## Concurrency
 

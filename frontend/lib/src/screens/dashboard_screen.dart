@@ -7,6 +7,7 @@ import '../models/analytics_summary.dart';
 import '../theme/app_theme.dart';
 import '../widgets/backend_status.dart';
 import '../widgets/brand_mark.dart';
+import '../widgets/clock_drift_banner.dart';
 import '../widgets/offline_help.dart';
 import 'handoff_screen.dart';
 
@@ -123,6 +124,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 );
               },
             ),
+            const ClockDriftBanner(),
             _HeroBanner(onNavigateToInspect: widget.onNavigateToInspect),
             const SizedBox(height: 12),
             Card(

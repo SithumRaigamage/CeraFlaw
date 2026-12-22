@@ -73,3 +73,30 @@ class HandoffSummary {
     );
   }
 }
+
+/// A handoff summary the backend saved when its shift ended (rule S7), from
+/// `GET /api/handoffs`. It shows what the next shift was handed, even if
+/// records changed later.
+class SavedHandoff {
+  const SavedHandoff({
+    required this.shiftName,
+    required this.shiftDate,
+    required this.generatedAt,
+    required this.summary,
+  });
+
+  final String shiftName;
+  final String shiftDate;
+  final DateTime? generatedAt;
+  final HandoffSummary summary;
+
+  factory SavedHandoff.fromJson(Map<String, dynamic> json) => SavedHandoff(
+        shiftName: json['shift'] as String? ?? '—',
+        shiftDate: json['shift_date'] as String? ?? '',
+        generatedAt:
+            DateTime.tryParse(json['generated_at'] as String? ?? '')?.toLocal(),
+        summary: HandoffSummary.fromJson(
+          (json['summary'] as Map?)?.cast<String, dynamic>() ?? const {},
+        ),
+      );
+}

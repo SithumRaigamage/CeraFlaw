@@ -116,6 +116,12 @@ class FakeBackend {
 
   /// Backups (CF-2308), newest first, shaped like `GET /api/backups` entries.
   final List<Map<String, dynamic>> backups = [];
+
+  /// Station clock reported by `/api/health`; null follows the real clock.
+  DateTime? serverTime;
+
+  /// Handoffs saved at shift end, as `GET /api/handoffs` returns them.
+  final List<Map<String, dynamic>> savedHandoffs = [];
   bool backupsEnabled = true;
   bool backupRunning = false;
   String? backupLastError;
@@ -561,8 +567,11 @@ class FakeBackend {
           'version': '1.0.0',
           'active_model': activeModel,
           'station': 'station-1',
-          'server_time': '2026-12-19T12:00:00+00:00',
+          'server_time':
+              (serverTime ?? DateTime.now().toUtc()).toIso8601String(),
         });
+      case 'GET /api/handoffs':
+        return json(savedHandoffs);
       case 'GET /api/settings/alerts':
         return json(_alertRulesPayload);
       case 'PUT /api/settings/alerts':

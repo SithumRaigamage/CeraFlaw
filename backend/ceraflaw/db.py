@@ -85,6 +85,14 @@ CREATE TABLE IF NOT EXISTS alerts (
     ack_comment     TEXT,
     resolved_at     TEXT
 );
+CREATE TABLE IF NOT EXISTS handoff_snapshots (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    shift        TEXT NOT NULL,
+    shift_date   TEXT NOT NULL,
+    generated_at TEXT NOT NULL,
+    summary      TEXT NOT NULL,
+    UNIQUE (shift, shift_date)
+);
 """
 
 # columns added after v1.0, in the order they were introduced: (name, SQL type)
@@ -862,6 +870,39 @@ class Database:
         with self._lock, self._conn:
             self._conn.execute("DELETE FROM settings WHERE key = ?", (key,))
 
+    # ---- handoff snapshots (CF-2506, rule S7) ---------------------------
+
+    def save_handoff_snapshot(
+        self, shift: str, shift_date: str, summary: Mapping[str, Any]
+    ) -> bool:
+        """Store the summary of one ended shift. Returns False if it was already saved."""
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                """INSERT OR IGNORE INTO handoff_snapshots (shift, shift_date, generated_at, summary)
+                   VALUES (?, ?, ?, ?)""",
+                (shift, shift_date, _now(), json.dumps(summary)),
+            )
+            return cur.rowcount == 1
+
+    def get_handoff_snapshot(self, shift: str, shift_date: str) -> dict | None:
+        with self._lock:
+            row = self._conn.execute(
+                """SELECT shift, shift_date, generated_at, summary FROM handoff_snapshots
+                   WHERE shift = ? AND shift_date = ?""",
+                (shift, shift_date),
+            ).fetchone()
+        return _snapshot(row) if row else None
+
+    def list_handoff_snapshots(self, limit: int = 30) -> list[dict]:
+        """Saved shift summaries, newest shift first."""
+        with self._lock:
+            rows = self._conn.execute(
+                """SELECT shift, shift_date, generated_at, summary FROM handoff_snapshots
+                   ORDER BY shift_date DESC, id DESC LIMIT ?""",
+                (max(1, limit),),
+            ).fetchall()
+        return [_snapshot(row) for row in rows]
+
     # ---- alerts (CF-1902, CF-1905) --------------------------------------
 
     def open_alert(
@@ -1069,3 +1110,12 @@ def _group_by_day(records: list[dict]) -> dict[str, dict]:
         entry["verdicts"][key_v] = entry["verdicts"].get(key_v, 0) + 1
         entry["defects"] += sum(int(row[c]) for c in COUNT_KEYS)
     return result
+
+
+def _snapshot(row: sqlite3.Row) -> dict:
+    return {
+        "shift": row["shift"],
+        "shift_date": row["shift_date"],
+        "generated_at": row["generated_at"],
+        "summary": json.loads(row["summary"]),
+    }

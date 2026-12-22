@@ -688,3 +688,75 @@ def test_api_key_protects_api_but_not_health(db):
 def test_assess_photo_accepts_valid_tile():
     quality = assess_photo(tile_image())
     assert quality.ok is True and quality.tiles == 1
+
+
+# ---- S7: handoff saved at shift end -----------------------------------------
+
+
+def _handoff_app(worker, db, now):
+    app = create_app(Config(), worker=worker, db=db, predictor=lambda _f: [])
+    app.testing = True
+    scheduler = app.extensions["ceraflaw"]["handoff_scheduler"]
+    scheduler.clock = lambda: now[0]
+    return app, scheduler
+
+
+def test_handoff_snapshot_saved_once_per_ended_shift(worker, db):
+    db.record_spot_check(
+        "B-7", "60x60", ZERO, "PASS", operator="Nimal", shift="A", shift_date="2026-12-19"
+    )
+    now = [datetime(2026, 12, 19, 14, 5, tzinfo=UTC)]  # shift A (06:00-14:00 UTC) just ended
+    app, scheduler = _handoff_app(worker, db, now)
+
+    saved = scheduler.run_pending()
+    assert saved is not None
+    assert (saved["shift"], saved["shift_date"]) == ("A", "2026-12-19")
+    assert saved["summary"]["inspections_by_verdict"]["PASS"] == 1
+    assert scheduler.run_pending() is None  # already saved, nothing new
+
+    # a record added later does not change what the next shift was shown
+    db.record_spot_check(
+        "B-7", "60x60", ZERO, "FAIL", operator="Nimal", shift="A", shift_date="2026-12-19"
+    )
+    scheduler.run_pending()
+    kept = db.get_handoff_snapshot("A", "2026-12-19")
+    assert kept["summary"]["inspections_by_verdict"]["FAIL"] == 0
+
+    now[0] = datetime(2026, 12, 19, 22, 1, tzinfo=UTC)  # shift B ended with no records
+    saved_b = scheduler.run_pending()
+    assert saved_b["shift"] == "B"
+    assert saved_b["summary"]["message"] == "No inspections this shift"  # S11
+
+    client = app.test_client()
+    listed = client.get("/api/handoffs").json
+    assert [(s["shift"], s["shift_date"]) for s in listed] == [
+        ("B", "2026-12-19"),
+        ("A", "2026-12-19"),
+    ]
+    one = client.get("/api/handoffs/2026-12-19/A")
+    assert one.status_code == 200 and one.json["summary"]["shift"]["name"] == "A"
+    assert client.get("/api/handoffs/2026-12-19/C").status_code == 404
+    assert client.get("/api/handoffs/19-12-2026/A").status_code == 400
+    assert client.get("/api/handoffs?limit=x").status_code == 400
+
+
+def test_handoff_scheduler_survives_a_build_error(worker, db):
+    now = [datetime(2026, 12, 19, 14, 5, tzinfo=UTC)]
+    _app, scheduler = _handoff_app(worker, db, now)
+
+    def broken(_now):
+        raise RuntimeError("disk full")
+
+    scheduler.build = broken
+    assert scheduler.run_pending() is None
+    assert scheduler.last_error == "disk full"
+    assert db.list_handoff_snapshots() == []
+
+
+def test_handoff_snapshots_need_the_api_key(worker, db, monkeypatch):
+    monkeypatch.setenv("CERAFLAW_API_KEY", "s3cret-key-value")
+    app = create_app(Config(), worker=worker, db=db, predictor=lambda _f: [])
+    client = app.test_client()
+    assert client.get("/api/handoffs").status_code == 401
+    ok = client.get("/api/handoffs", headers={"X-API-Key": "s3cret-key-value"})
+    assert ok.status_code == 200

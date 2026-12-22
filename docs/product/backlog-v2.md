@@ -23,7 +23,7 @@ backlog into a buildable plan.
 | # | Finding | Fix in this file |
 |---|---|---|
 | G1 | 62 Must stories are not sequenced, so the next sprint is not clear. | Sprint 1 and Sprint 2 below, each with Must / Should / Could and acceptance criteria. |
-| G2 | Epic 25 status was out of date. Now CF-2501, CF-2502 and CF-2503 are Done. CF-2504 to CF-2509 are built on the backend and partly in the app (operator fields, RETAKE, tile-size confirm, INCOMPLETE message); batch page, handoff screen, evidence view, Deleted items and API key setting are still open. | Story statuses updated to match the code; the open app parts stay in Sprint 1 below. |
+| G2 | Epic 25 status was out of date. Now CF-2501 to CF-2509 are Done (2026-12-22). | Story statuses updated to match the code; the open app parts stay in Sprint 1 below. |
 | G3 | CF-1602 says a tile fails on "any defect above the severity threshold", which disagrees with ADR 0010 (rule order, box merge, crack rule). | CF-1602 now refers to `verdict.py` and CF-2501. |
 | G4 | No story lets a supervisor override a RETAKE (for example a dark glaze that looks under-exposed), so a good photo can be blocked with no path forward. | New CF-2511 (Could in Sprint 1). |
 | G5 | No story covers licence and store readiness. Ultralytics weights are AGPL-3.0 unless a commercial licence is bought, and the app stores need metadata, privacy declarations and signed builds. This blocks sale, not just code. | New CF-2510 (Must in Sprint 2). |
@@ -81,7 +81,7 @@ These extend the tables in [MVP+ scope](mvp-plus-scope.md) section 2.
 
 Goal: every PASS, REVIEW and FAIL is trustworthy and traceable to a batch, shift, person and model, on desktop and on a phone that controls a station.
 
-**Status (2026-12-19):** CF-2502 is Done, with backend and app tests. CF-2504 to CF-2509 backend is Done. The app has operator fields, RETAKE handling, tile-size confirmation, the INCOMPLETE message, a batch view, a shift handoff screen with take over, the spot-check evidence image, the History Show demo data toggle, Deleted items with restore, and the API key setting. Open app parts: batch merge and batch ID correction, the clock-drift warning, the secure-store plugin for the API key, marking old demo rows, and shift-end handoff generation.
+**Status (2026-12-22):** All Sprint 1 Must stories are Done: CF-2502 and CF-2504 to CF-2509, backend and app, with tests at 390x844 and 1400x1000. The last app parts closed on 2026-12-22: batch merge and batch ID correction, the clock-drift warning, marking old demo rows, and handoffs saved at shift end. The API key was already in secure storage. Sprint 1 Should and Could stories keep their own status below.
 
 #### Must
 
@@ -1498,7 +1498,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Supervisor, **I want** one ID and one page per batch listing every run and spot-check, **so that** I can trace a batch from line to warehouse.
 
-*Priority:* Must · *Status:* Partial (backend done: normalisation, pattern, batch view, merge, tile-size warning, date search; app batch view done from History and detail; batch merge and record batch ID correction UI pending)
+*Priority:* Must · *Status:* Done (backend: normalisation, pattern, batch view, merge, tile-size warning, date search; app: batch view from History and detail, **Merge into another batch** and per-record **Correct batch ID** with reason and name, `test/sprint1_close_test.dart`)
 
 - Batch IDs are trimmed, upper-cased and space-collapsed before saving; optional `CERAFLAW_BATCH_PATTERN` rejects non-matching IDs with a message.
 - `GET /api/batches/{id}` returns all records, counts by verdict and the batch disposition (worst final verdict, open REVIEWs shown).
@@ -1509,7 +1509,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Supervisor, **I want** to know who, where and in which shift each result was produced, **so that** handoffs and audits do not rely on memory.
 
-*Priority:* Must · *Status:* Partial (backend done: operator required, station, shift and timezone; app operator entry on Start, Spot-Check, Live Line and Settings done; station clock-drift warning pending)
+*Priority:* Must · *Status:* Done (backend: operator required, station, shift and timezone, `server_time` in `/api/health`; app: operator entry on Start, Spot-Check, Live Line and Settings, Dashboard clock-drift warning above 5 minutes (S14))
 
 - The operator types their name at shift start; it is sent with every inspection until sign-in (CF-1301) replaces it.
 - Stations have `CERAFLAW_STATION_NAME`; spot-checks record the device name.
@@ -1519,7 +1519,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As an** incoming Inspector, **I want** a summary of the last shift, **so that** I know what is running, unresolved and noted.
 
-*Priority:* Must · *Status:* Partial (backend done: `GET /api/handoff`, notes, takeover; app Handoff screen done from Dashboard with empty state and take over; shift-end generation pending)
+*Priority:* Must · *Status:* Done (backend: `GET /api/handoff`, notes, takeover, handoff saved at each shift end in `handoff_snapshots` with `GET /api/handoffs` (S7); app: Handoff screen from Dashboard with empty state, take over and **Saved at shift end** list)
 
 - The Handoff screen shows the last shift's inspections by verdict, defects by type, any running run, open REVIEWs, INCOMPLETE runs and notes.
 - Given a run is still running, then I can take it over (operator change recorded with time) or finish it.
@@ -1529,7 +1529,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Supervisor, **I want** the annotated image kept with each saved spot-check and demo results kept out of production data, **so that** I can show evidence and trust the KPIs.
 
-*Priority:* Must · *Status:* Partial (backend done: JPEG evidence, demo flags and filters, HEIC/EXIF; app evidence image and DEMO badge done in History and detail; History Show demo data toggle done; marking old demo rows pending)
+*Priority:* Must · *Status:* Done (backend: JPEG evidence, demo flags and filters, HEIC/EXIF; app: evidence image and DEMO badge in History and detail, Show demo data toggle, **Mark as demo / Mark as production** in record detail (V23))
 
 - A saved spot-check stores its annotated JPEG, served by `GET /api/inspections/{id}/image` and viewable from History.
 - Sample tile, demo video and training runs are saved with `is_demo = true` and excluded from KPIs, batch views and exports unless Show demo data is on.
@@ -1539,7 +1539,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Supervisor, **I want** deletions to be deliberate and reversible, **so that** the production record cannot be wiped by accident.
 
-*Priority:* Must · *Status:* Partial (backend done: soft delete, restore, purge guard with CSV, batch corrections; app delete with reason, Deleted items and restore done, Clear all removed from History; batch ID correction UI pending)
+*Priority:* Must · *Status:* Done (backend: soft delete, restore, purge guard with CSV, batch corrections; app: delete with reason, Deleted items and restore, Clear all removed from History, batch ID correction from the Batch view)
 
 - A single record can be deleted with a reason and is restorable from Deleted items for 30 days.
 - Clear all history is removed from the History screen and only works with `CERAFLAW_ALLOW_PURGE=true`, after an automatic CSV export.
@@ -1549,7 +1549,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Maintainer, **I want** the station API to require a key, **so that** phones on plant Wi-Fi can use it and nobody else can.
 
-*Priority:* Must · *Status:* Partial (backend done: API key check; app Settings key field sends `X-API-Key` and is saved with shared preferences; secure storage plugin on mobile pending) (supersedes CF-1008)
+*Priority:* Must · *Status:* Done (backend: API key check with lockout; app: Settings key field sends `X-API-Key`, stored with `flutter_secure_storage` (keychain / keystore)) (supersedes CF-1008)
 
 - Given `CERAFLAW_API_KEY` is set, then every `/api/*` route except `/api/health` returns 401 without a matching `X-API-Key` header.
 - The app stores the key in Settings (secure storage on mobile) and sends it on every request.
