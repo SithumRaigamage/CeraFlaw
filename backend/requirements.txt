@@ -5,4 +5,4 @@ opencv-python>=5.1.0.95
 ultralytics>=8.4.239
 waitress>=3.0.2
 pillow>=10
-pillow-heif>=0.16
+pillow-heif>=1.9.0
