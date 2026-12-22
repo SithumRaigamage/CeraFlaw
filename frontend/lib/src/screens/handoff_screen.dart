@@ -10,8 +10,13 @@ import '../widgets/offline_help.dart';
 import '../widgets/state_message.dart';
 
 /// Summary of the previous shift for the incoming operator.
+///
+/// With [saved], shows a handoff the backend kept at shift end (S7), read
+/// only: no take over and no list of other saved handoffs.
 class HandoffScreen extends StatefulWidget {
-  const HandoffScreen({super.key});
+  const HandoffScreen({super.key, this.saved});
+
+  final SavedHandoff? saved;
 
   @override
   State<HandoffScreen> createState() => _HandoffScreenState();
@@ -19,20 +24,40 @@ class HandoffScreen extends StatefulWidget {
 
 class _HandoffScreenState extends State<HandoffScreen> {
   Future<HandoffSummary>? _future;
+  Future<List<SavedHandoff>>? _savedFuture;
   bool _busy = false;
   static final _date = DateFormat('yyyy-MM-dd HH:mm');
+
+  bool get _readOnly => widget.saved != null;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _future ??= AppScope.of(context).api.handoff();
+    final saved = widget.saved;
+    if (saved != null) {
+      _future ??= Future.value(saved.summary);
+      return;
+    }
+    final api = AppScope.of(context).api;
+    _future ??= api.handoff();
+    _savedFuture ??= api.savedHandoffs();
   }
 
   void _reload() {
-    final next = AppScope.of(context).api.handoff();
+    if (_readOnly) return;
+    final api = AppScope.of(context).api;
+    final next = api.handoff();
+    final saved = api.savedHandoffs();
     setState(() {
       _future = next;
+      _savedFuture = saved;
     });
+  }
+
+  void _openSaved(SavedHandoff saved) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => HandoffScreen(saved: saved),
+    ));
   }
 
   Future<void> _takeOver(Inspection r) async {
@@ -86,13 +111,14 @@ class _HandoffScreenState extends State<HandoffScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Shift handoff'),
+        title: Text(_readOnly ? 'Saved handoff' : 'Shift handoff'),
         actions: [
-          IconButton(
-            tooltip: 'Refresh handoff',
-            onPressed: _reload,
-            icon: const Icon(Icons.refresh),
-          ),
+          if (!_readOnly)
+            IconButton(
+              tooltip: 'Refresh handoff',
+              onPressed: _reload,
+              icon: const Icon(Icons.refresh),
+            ),
         ],
       ),
       body: FutureBuilder<HandoffSummary>(
@@ -128,6 +154,15 @@ class _HandoffScreenState extends State<HandoffScreen> {
                               ?.copyWith(fontWeight: FontWeight.w600)),
                       const SizedBox(height: 4),
                       Text(h.shiftDate, style: textTheme.bodyMedium),
+                      if (widget.saved?.generatedAt != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Saved at shift end, '
+                          '${_date.format(widget.saved!.generatedAt!)}',
+                          key: const ValueKey('handoff-saved-at'),
+                          style: textTheme.bodySmall,
+                        ),
+                      ],
                       if (h.message != null) ...[
                         const SizedBox(height: 10),
                         Text(h.message!,
@@ -185,11 +220,13 @@ class _HandoffScreenState extends State<HandoffScreen> {
                 empty: 'No runs in progress',
                 rows: h.running,
                 dateFormat: _date,
-                trailingBuilder: (r) => FilledButton(
-                  key: ValueKey('takeover-${r.id}'),
-                  onPressed: _busy ? null : () => _takeOver(r),
-                  child: const Text('Take over'),
-                ),
+                trailingBuilder: _readOnly
+                    ? null
+                    : (r) => FilledButton(
+                          key: ValueKey('takeover-${r.id}'),
+                          onPressed: _busy ? null : () => _takeOver(r),
+                          child: const Text('Take over'),
+                        ),
               ),
               const SizedBox(height: 12),
               _InspectionSection(
@@ -244,9 +281,91 @@ class _HandoffScreenState extends State<HandoffScreen> {
                   ),
                 ),
               ),
+              if (!_readOnly) ...[
+                const SizedBox(height: 12),
+                _SavedHandoffsCard(
+                  future: _savedFuture,
+                  dateFormat: _date,
+                  onOpen: _openSaved,
+                ),
+              ],
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Handoffs saved when each shift ended (S7), so earlier shifts can be
+/// checked even if nobody opened the handoff at the time.
+class _SavedHandoffsCard extends StatelessWidget {
+  const _SavedHandoffsCard({
+    required this.future,
+    required this.dateFormat,
+    required this.onOpen,
+  });
+
+  final Future<List<SavedHandoff>>? future;
+  final DateFormat dateFormat;
+  final void Function(SavedHandoff saved) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Card(
+      key: const ValueKey('handoff-saved'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Saved at shift end',
+                style: textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            FutureBuilder<List<SavedHandoff>>(
+              future: future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const LinearProgressIndicator();
+                }
+                if (snapshot.hasError) {
+                  return const Text(
+                    'Saved handoffs could not be loaded.',
+                    key: ValueKey('handoff-saved-error'),
+                  );
+                }
+                final saved = snapshot.data ?? const [];
+                if (saved.isEmpty) {
+                  return const Text(
+                    'No handoffs saved yet. One is saved when each shift ends.',
+                    key: ValueKey('handoff-saved-empty'),
+                  );
+                }
+                return Column(
+                  children: [
+                    for (final s in saved)
+                      ListTile(
+                        key: ValueKey(
+                            'saved-handoff-${s.shiftDate}-${s.shiftName}'),
+                        contentPadding: EdgeInsets.zero,
+                        minTileHeight: AppSizes.minTarget,
+                        leading: const Icon(Icons.history),
+                        title: Text('Shift ${s.shiftName} • ${s.shiftDate}'),
+                        subtitle: Text(s.summary.message ??
+                            'PASS ${s.summary.verdict('PASS')} • '
+                                'REVIEW ${s.summary.verdict('REVIEW')} • '
+                                'FAIL ${s.summary.verdict('FAIL')}'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => onOpen(s),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

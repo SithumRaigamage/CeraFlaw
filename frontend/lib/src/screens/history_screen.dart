@@ -177,8 +177,64 @@ class _HistoryScreenState extends State<HistoryScreen> {
         onResolve: r.isOpenReview ? (verdict) => _resolve(r, verdict) : null,
         onDelete: () => _delete(r),
         onOpenBatch: () => _openBatch(r.batchId),
+        onToggleDemo: () => _toggleDemo(r),
       ),
     );
+  }
+
+  /// Marks an old record as demo data or back as production (rule V23).
+  /// Demo rows are left out of KPIs, batch views and exports.
+  Future<void> _toggleDemo(Inspection r) async {
+    final scope = AppScope.of(context);
+    final toDemo = !r.isDemo;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(toDemo ? 'Mark as demo data?' : 'Mark as production?'),
+        content: Text(toDemo
+            ? 'This record will be left out of KPIs, batch views and exports. '
+                'Use it for sample tiles, test videos and training runs.'
+            : 'This record will count again in KPIs, batch views and exports.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('demo-confirm'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(toDemo ? 'Mark as demo' : 'Mark as production'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await scope.api.setDemo(r.id, isDemo: toDemo);
+      if (!mounted) return;
+      Navigator.of(context).pop(); // close the detail view
+      _reload();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(toDemo
+            ? 'Batch ${r.batchId} record marked as demo'
+            : 'Batch ${r.batchId} record counts as production again'),
+      ));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Could not change the record'),
+          content: Text(e.message),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    }
   }
 
   /// Asks for a reason and name, then records the human decision on an
@@ -452,6 +508,7 @@ class _InspectionDetail extends StatelessWidget {
     required this.dateFormat,
     required this.onDelete,
     required this.onOpenBatch,
+    required this.onToggleDemo,
     this.onResolve,
   });
 
@@ -459,6 +516,7 @@ class _InspectionDetail extends StatelessWidget {
   final DateFormat dateFormat;
   final VoidCallback onDelete;
   final VoidCallback onOpenBatch;
+  final VoidCallback onToggleDemo;
 
   /// Set for an open REVIEW; called with PASS or FAIL.
   final void Function(String verdict)? onResolve;
@@ -527,6 +585,13 @@ class _InspectionDetail extends StatelessWidget {
               onPressed: onOpenBatch,
               icon: const Icon(Icons.layers_outlined),
               label: const Text('Open batch'),
+            ),
+            TextButton.icon(
+              key: const ValueKey('toggle-demo'),
+              onPressed: onToggleDemo,
+              icon: Icon(
+                  r.isDemo ? Icons.factory_outlined : Icons.science_outlined),
+              label: Text(r.isDemo ? 'Mark as production' : 'Mark as demo'),
             ),
             TextButton.icon(
               key: const ValueKey('delete-inspection'),

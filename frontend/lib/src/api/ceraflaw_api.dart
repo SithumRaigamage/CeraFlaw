@@ -205,6 +205,15 @@ class CeraFlawApi {
     return HandoffSummary.fromJson(_json(r));
   }
 
+  /// Handoffs the backend saved at the end of each shift, newest first (S7).
+  Future<List<SavedHandoff>> savedHandoffs({int limit = 30}) async {
+    final r = await _send(_client.get(
+        _uri('/api/handoffs').replace(queryParameters: {'limit': '$limit'})));
+    return ((jsonDecode(r.body) as List?) ?? const [])
+        .map((e) => SavedHandoff.fromJson((e as Map).cast<String, dynamic>()))
+        .toList();
+  }
+
   /// Soft deletes one record with a reason. It can be restored for 30 days.
   Future<Inspection> deleteInspection(
     int id, {

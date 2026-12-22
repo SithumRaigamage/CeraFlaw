@@ -7,6 +7,10 @@ All notable changes to CeraFlaw are recorded here. The format follows
 ## [Unreleased]
 
 ### Summary
+- **Sprint 1 closed (CF-2504 to CF-2509):** batch merge and per-record batch ID
+  correction from the Batch view, **Mark as demo / production** in record detail, a
+  Dashboard warning when the station clock is more than 5 minutes off, and handoffs
+  saved at each shift end (`GET /api/handoffs`) with a **Saved at shift end** list.
 - **Backups (CF-2308):** nightly zip backups of the database and evidence images, with
   list, create, download and verify through `/api/backups`, a Backups screen in the app,
   and an offline CLI restore that keeps the previous files.
@@ -27,6 +31,17 @@ All notable changes to CeraFlaw are recorded here. The format follows
   **Try Sample Tile** now returns a verdict (PASS, 18.2 ms through the real server).
 
 ### Added
+- Handoff saved at shift end (CF-2506, rule S7): the backend saves each shift's handoff
+  summary once the shift ends, even if nobody opened it, in the new `handoff_snapshots`
+  table. `GET /api/handoffs` lists them and `GET /api/handoffs/{shift_date}/{shift}`
+  returns one. The Handoff screen lists them under **Saved at shift end**; tapping one
+  shows it read-only with the time it was saved.
+- Batch view: **Merge into another batch** moves every record of a batch to another one,
+  and the pencil icon on a record moves just that record (CF-2504, CF-2508, B5, B10).
+  Both need a reason and a name and are logged.
+- Record detail: **Mark as demo** / **Mark as production** for old rows (CF-2507, V23).
+- Dashboard: warning when the station clock is more than 5 minutes ahead of or behind
+  the device (CF-2505, S14).
 - Backups (CF-2308, ADR 0013): the backend backs up the database and evidence images
   every night at `CERAFLAW_BACKUP_TIME` (default 02:00 station time), catches up after
   downtime, and keeps `CERAFLAW_BACKUP_RETENTION_DAYS` (default 30). `GET` and
@@ -37,7 +52,7 @@ All notable changes to CeraFlaw are recorded here. The format follows
 - App: **More > Backups** shows the backup schedule, next run, kept backups and a red
   banner when the last backup failed; **Back up now** and **Verify** per backup, tested
   on phone (390x844) and desktop (1400x1000), offline and with a wrong API key.
-- Sprint 1 backend and app essentials (CF-2502 done; CF-2504 to CF-2509 backend done, app UI partly pending):
+- Sprint 1 backend and app essentials (CF-2502 and CF-2504 to CF-2509 done):
   - Photo quality gate returns `RETAKE` (blur, exposure, no tile or two tiles) and saves
     nothing; corrupt images get `400`; HEIC and EXIF rotation are supported; a supervisor
     can override a RETAKE with a reason (V25).

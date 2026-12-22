@@ -734,6 +734,39 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Handoff" }
         "400": { $ref: "#/components/responses/Error" }
+  /api/handoffs:
+    get:
+      tags: [handoff]
+      summary: Handoffs saved at shift end
+      description: The backend saves the handoff summary of each shift once it ends (rule S7), even if nobody opened it. Later record changes do not alter a saved handoff. Newest shift first.
+      operationId: listSavedHandoffs
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 30 } }
+      responses:
+        "200":
+          description: Saved handoffs.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SavedHandoff" }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/handoffs/{shift_date}/{shift}:
+    get:
+      tags: [handoff]
+      summary: One saved handoff
+      operationId: getSavedHandoff
+      parameters:
+        - { name: shift_date, in: path, required: true, schema: { type: string, format: date }, description: "Start date of the shift (YYYY-MM-DD)." }
+        - { name: shift, in: path, required: true, schema: { type: string }, description: "Shift name from CERAFLAW_SHIFTS, for example A." }
+      responses:
+        "200":
+          description: The saved handoff.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedHandoff" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /api/notes:
     get:
       tags: [notes]
@@ -1090,6 +1123,14 @@ components:
         acknowledged_by: { type: [string, "null"] }
         ack_comment: { type: [string, "null"] }
         resolved_at: { type: [string, "null"], format: date-time }
+    SavedHandoff:
+      type: object
+      required: [shift, shift_date, generated_at, summary]
+      properties:
+        shift: { type: string }
+        shift_date: { type: string, format: date }
+        generated_at: { type: string, format: date-time, description: "When the backend saved it (UTC)." }
+        summary: { $ref: "#/components/schemas/Handoff" }
     Handoff:
       type: object
       properties:

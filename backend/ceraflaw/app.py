@@ -33,6 +33,7 @@ from .batches import validate_batch_id
 from .config import BACKEND_DIR, Config, backup_dir_for
 from .db import STATUSES, Database
 from .detector import DefectCounter, PredictFn, inspect_image, load_classes, yolo_predictor
+from .handoff import HandoffScheduler
 from .quality import assess_photo
 from .shifts import (
     check_timezone,
@@ -1295,10 +1296,33 @@ def create_app(
                 now = now.astimezone(UTC)
             else:
                 now = datetime.now(UTC)
-            shift, day = previous_shift(now, config.timezone, shifts)
-            starts_at, ends_at = shift_window(shift, day, config.timezone)
+            return jsonify(build_handoff(now))
         except ValueError as exc:
             return error(str(exc), 400)
+
+    @app.get("/api/handoffs")
+    def api_list_handoffs():
+        try:
+            limit = int(request.args.get("limit", 30))
+        except ValueError:
+            return error("limit must be an integer", 400)
+        return jsonify(db.list_handoff_snapshots(limit=min(max(limit, 1), 500)))
+
+    @app.get("/api/handoffs/<shift_date>/<shift_name>")
+    def api_get_handoff(shift_date: str, shift_name: str):
+        try:
+            date.fromisoformat(shift_date)
+        except ValueError:
+            return error("shift_date must be YYYY-MM-DD", 400)
+        snapshot = db.get_handoff_snapshot(shift_name, shift_date)
+        if snapshot is None:
+            return error(f"No saved handoff for shift {shift_name} on {shift_date}", 404)
+        return jsonify(snapshot)
+
+    def build_handoff(now: datetime) -> dict:
+        """Summary of the shift that ended most recently at ``now`` (S4, S9 to S12, S15)."""
+        shift, day = previous_shift(now, config.timezone, shifts)
+        starts_at, ends_at = shift_window(shift, day, config.timezone)
         records = db.list_inspections(limit=2**31 - 1, shift=shift.name, shift_date=day.isoformat())
         running = db.list_inspections(limit=1000, status="running")
         open_reviews = db.list_inspections(limit=2**31 - 1, verdict=REVIEW)
@@ -1335,24 +1359,22 @@ def create_app(
             for n in db.list_notes()
             if (window_start <= (n.get("created_at") or "") < window_end) or n["carry_over"]
         ]
-        return jsonify(
-            {
-                "shift": {
-                    "name": shift.name,
-                    "date": day.isoformat(),
-                    "starts_at": window_start,
-                    "ends_at": window_end,
-                },
-                "inspections_by_verdict": by_verdict,
-                "defects_by_type": defects_by_type,
-                "running": running,
-                "open_reviews": open_reviews,
-                "incomplete_runs": incomplete_runs,
-                "notes": notes,
-                "message": None if records else "No inspections this shift",
-                "generated_at": now.isoformat(timespec="seconds"),
-            }
-        )
+        return {
+            "shift": {
+                "name": shift.name,
+                "date": day.isoformat(),
+                "starts_at": window_start,
+                "ends_at": window_end,
+            },
+            "inspections_by_verdict": by_verdict,
+            "defects_by_type": defects_by_type,
+            "running": running,
+            "open_reviews": open_reviews,
+            "incomplete_runs": incomplete_runs,
+            "notes": notes,
+            "message": None if records else "No inspections this shift",
+            "generated_at": now.isoformat(timespec="seconds"),
+        }
 
     @app.get("/api/notes")
     def api_list_notes():
@@ -1571,5 +1593,12 @@ def create_app(
     def legacy_counts():
         return jsonify(active_worker.counts)
 
-    app.extensions["ceraflaw"] = {"backups": backups, "backup_scheduler": backup_scheduler}
+    # S7: created here, started by __main__ like the backup scheduler
+    handoff_scheduler = HandoffScheduler(db, build_handoff, config.timezone, shifts)
+
+    app.extensions["ceraflaw"] = {
+        "backups": backups,
+        "backup_scheduler": backup_scheduler,
+        "handoff_scheduler": handoff_scheduler,
+    }
     return app

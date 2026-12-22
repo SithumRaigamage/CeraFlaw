@@ -106,13 +106,32 @@ Lists every saved inspection, newest first, with its verdict. Search by Batch ID
 
 **Resolving a REVIEW:** filter by **Needs review**, tap the inspection, then choose **Confirm PASS** or **Confirm FAIL**. Enter a reason and your name. The AI's original verdict is kept next to your decision. Each REVIEW can be resolved once.
 
-Use **Export CSV** to copy the history, **Refresh** to reload, or the bin icon to clear all history.
+Use **Export CSV** to copy the history or **Refresh** to reload. To remove one wrong record, open it and choose **Delete**: it goes to **Deleted items**, where it can be restored for 30 days.
+
+**Demo records:** sample tiles, test videos and training runs should not count in your results. Open a record and choose **Mark as demo** to leave it out of the dashboard, batch views and exports, or **Mark as production** to count it again. Turn on **Show demo data** to see demo records in the list.
+
+### Batches
+
+Open a record and choose **Open batch** to see every record of that batch, its verdict counts and one overall result.
+
+- **Merge into another batch** moves every record of this batch to the batch you enter, for example when the same pallet was typed as `b-001` and `B-001`.
+- The pencil icon on a record moves just that record to the right batch.
+
+Both ask for a reason and your name. The old batch ID is kept with the change, so nothing is lost.
 
 | Column | Meaning |
 |---|---|
 | Edge Chipping | Chips or broken corners along tile edges |
 | Surface Defects | Scratches and other marks on the tile surface |
 | Line/Crack | Cracks running across or through the tile |
+
+## Shift handoff
+
+On the Dashboard, tap **Shift handoff** to see the last shift: inspections by verdict, defects, runs still running (choose **Take over** to continue one), open REVIEWs with how long they have waited, incomplete runs and notes.
+
+The station also saves each shift's handoff when the shift ends, even if nobody opened it. Under **Saved at shift end**, tap a shift to see exactly what was handed over.
+
+**Clock warning:** if the Dashboard says the station clock is ahead of or behind this device, set the station's date and time (or turn on automatic time). Shifts and handoffs use the station's clock.
 
 ## Verdict thresholds
 

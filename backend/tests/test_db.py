@@ -134,3 +134,17 @@ def test_settings_round_trip(db):
     assert db.get_setting("thresholds") == {"review": 0.45}
     db.delete_setting("thresholds")
     assert db.get_setting("thresholds") is None
+
+
+def test_upgrade_adds_handoff_snapshots_table(tmp_path):
+    path = tmp_path / "v1.db"
+    with sqlite3.connect(path) as conn:
+        conn.executescript(V1_SCHEMA)
+    db = Database(path)
+    assert db.list_handoff_snapshots() == []
+    assert db.save_handoff_snapshot("A", "2026-12-19", {"message": None}) is True
+    assert db.save_handoff_snapshot("A", "2026-12-19", {"message": "again"}) is False
+    db.close()
+    db = Database(path)  # reopening keeps the saved snapshot
+    assert db.get_handoff_snapshot("A", "2026-12-19")["summary"] == {"message": None}
+    db.close()

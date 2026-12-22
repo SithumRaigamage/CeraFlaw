@@ -51,6 +51,8 @@ guard). Browser CORS is limited to pages served from this machine unless
 | GET | `/api/batches/{batch_id}` | 200 BatchView: records, verdict counts, disposition, groups, corrections; `include_demo=true` | 400 invalid ID |
 | POST | `/api/batches/merge` | 200 `{"source", "target", "merged"}` with a correction log | 400 |
 | GET | `/api/handoff?at=` | 200 Handoff summary for the previous shift | 400 bad time |
+| GET | `/api/handoffs?limit=` | 200 Handoffs saved at each shift end, newest first (S7) | 400 bad limit |
+| GET | `/api/handoffs/{shift_date}/{shift}` | 200 One saved handoff | 400 bad date, 404 not saved |
 | GET | `/api/notes` | 200 list of Note; query `batch_id`, `inspection_id`, `carry_over` | 400 |
 | POST | `/api/notes` | 201 Note (needs `title`, `message`, `author`) | 400 |
 | DELETE | `/api/notes/{note_id}` | 204 | 404 |
@@ -254,6 +256,7 @@ curl -X POST http://127.0.0.1:5000/api/inspections/12/resolve \
   -d '{"verdict":"PASS","reason":"Glaze vein, not a crack","resolved_by":"Ana"}'
 curl http://127.0.0.1:5000/api/batches/TEST-1
 curl 'http://127.0.0.1:5000/api/handoff?at=2026-12-19T15:00:00Z'
+curl http://127.0.0.1:5000/api/handoffs/2026-12-19/A
 curl -X POST http://127.0.0.1:5000/api/backups
 curl -OJ http://127.0.0.1:5000/api/backups/ceraflaw-backup-20261220T020000Z.zip
 ```
