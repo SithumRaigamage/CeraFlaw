@@ -81,16 +81,17 @@ lib/main.dart               loads SettingsController, runs CeraFlawApp
 lib/src/app.dart            MaterialApp, light/dark theme, rebuilds the API client when the URL changes
 lib/src/app_scope.dart      InheritedWidget giving screens the API client, settings and notes
 lib/src/api/                CeraFlawApi: typed HTTP client, 5 s timeout, ApiException
-lib/src/models/             DetectionStatus, DefectCounts, Inspection, Note
+lib/src/models/             DetectionStatus, DefectCounts, Inspection, BatchView, Handoff, Note
 lib/src/services/           SettingsController (shared_preferences), NotesRepository (JSON file)
-lib/src/screens/            home, start, detection, history, notes, settings, manual
-lib/src/widgets/            BackendStatus, MenuTile
+lib/src/screens/            app shell, dashboard, inspect hub, detection, history, more, thresholds, notes, settings, manual, batch, handoff, deleted items
+lib/src/widgets/            BackendStatus, StateMessage
 ```
 
-Navigation is plain `Navigator` push/pop from the home screen. The Detecting screen
-replaces the Start screen and blocks back navigation until the run is finished.
-State is local to each screen; shared services come from `AppScope`, which makes
-widget tests easy to set up with a fake `http.Client` (see `test/helpers.dart`).
+Navigation is plain `Navigator` push/pop from the AppShell tabs and cards. The
+Detection screen is pushed from the Live Line tab and blocks back navigation until the
+run is finished. State is local to each screen; shared services come from `AppScope`,
+which makes widget tests easy to set up with a fake `http.Client` (see
+`test/helpers.dart`).
 
 ## Data ownership
 

@@ -15,5 +15,9 @@ supersedes an earlier one instead.
 | [0007](0007-polling-live-view.md) | Polling for live status and frames | Accepted |
 | [0008](0008-branching-model.md) | develop/main branching with PRs | Accepted |
 | [0009](0009-mobile-first-hybrid.md) | Mobile-first hybrid architecture | Accepted |
+| [0010](0010-verdict-rules.md) | One verdict engine for PASS / REVIEW / FAIL | Accepted |
+| [0011](0011-per-tile-model-gate.md) | Per-tile recall on a frozen, tile-grouped test split gates model releases | Accepted |
+| [0012](0012-rf-detr-and-extended-taxonomy.md) | RF-DETR detector, eight-class taxonomy and counts stored as data | Proposed |
+| [0013](0013-backups.md) | Nightly zip backups with offline restore | Accepted |
 
 New records: copy [template.md](template.md), take the next number, and add a row above.

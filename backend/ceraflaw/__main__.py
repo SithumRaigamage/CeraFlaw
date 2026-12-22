@@ -15,6 +15,9 @@ def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     app = create_app(config)
+    if config.backup_enabled:
+        app.extensions["ceraflaw"]["backup_scheduler"].start()
+    app.extensions["ceraflaw"]["handoff_scheduler"].start()
     from waitress import serve
 
     logging.getLogger(__name__).info("CeraFlaw backend on http://%s:%s", config.host, config.port)

@@ -80,21 +80,75 @@ Follow these steps to ensure proper camera setup for the application:
 
 ## Running an inspection
 
-1. Choose **Start** on the home screen.
-2. Select the **tile size** being produced, and enter the **Batch ID** for this run.
-3. Choose **Start inspection**. The detection screen opens.
-4. The left side shows the live camera view, with detected defects boxed and the red counting line. The right side shows the running count for each defect type.
-5. When the batch is done, choose **Finish and save**. Detection stops and the counts are saved to Production History.
+**Photo spot-check:** open **Inspect**, enter the Batch ID and tile size, then choose **Take Photo**, **Upload Image** or **Try Sample Tile**. The result shows a large verdict and each defect found. Tap a defect for its confidence, severity, location and what to check.
+
+**Line station:**
+
+1. Open **Inspect** and choose **Live Line Station**.
+2. Enter the **Batch ID** and **tile size**, then choose **Start Line Inspection**.
+3. The screen shows the live camera view, the count for each defect type and the **live verdict** for the run so far.
+4. If a red **This run will FAIL** warning appears, check the line straight away.
+5. When the batch is done, choose **Finish Inspection**. The run is saved and its verdict is shown.
+
+## Verdicts
+
+| Verdict | Icon | Meaning |
+|---|---|---|
+| PASS | check | The tile meets spec. |
+| REVIEW | warning triangle | A borderline defect. Check the tile by eye and confirm PASS or FAIL. |
+| FAIL | cross | A defect over the limit. Pull the tile from the line. |
+| INCOMPLETE | question mark | The run stopped early (camera, model or backend). Re-inspect the batch. |
+| RUNNING | play | A line run that is still open. |
 
 ## Production History
 
-Lists every saved inspection, newest first: batch ID, tile size, start time, and the count of each defect type and the total. Use **Refresh** to reload, or the bin icon to clear all history.
+Lists every saved inspection, newest first, with its verdict. Search by Batch ID, or filter by **Needs review**, **Fail**, **Incomplete**, **Line Station** or **Spot Check**. Tap a row to see its details.
+
+**Resolving a REVIEW:** filter by **Needs review**, tap the inspection, then choose **Confirm PASS** or **Confirm FAIL**. Enter a reason and your name. The AI's original verdict is kept next to your decision. Each REVIEW can be resolved once.
+
+Use **Export CSV** to copy the history or **Refresh** to reload. To remove one wrong record, open it and choose **Delete**: it goes to **Deleted items**, where it can be restored for 30 days.
+
+**Demo records:** sample tiles, test videos and training runs should not count in your results. Open a record and choose **Mark as demo** to leave it out of the dashboard, batch views and exports, or **Mark as production** to count it again. Turn on **Show demo data** to see demo records in the list.
+
+### Batches
+
+Open a record and choose **Open batch** to see every record of that batch, its verdict counts and one overall result.
+
+- **Merge into another batch** moves every record of this batch to the batch you enter, for example when the same pallet was typed as `b-001` and `B-001`.
+- The pencil icon on a record moves just that record to the right batch.
+
+Both ask for a reason and your name. The old batch ID is kept with the change, so nothing is lost.
 
 | Column | Meaning |
 |---|---|
 | Edge Chipping | Chips or broken corners along tile edges |
 | Surface Defects | Scratches and other marks on the tile surface |
 | Line/Crack | Cracks running across or through the tile |
+
+## Shift handoff
+
+On the Dashboard, tap **Shift handoff** to see the last shift: inspections by verdict, defects, runs still running (choose **Take over** to continue one), open REVIEWs with how long they have waited, incomplete runs and notes.
+
+The station also saves each shift's handoff when the shift ends, even if nobody opened it. Under **Saved at shift end**, tap a shift to see exactly what was handed over.
+
+**Clock warning:** if the Dashboard says the station clock is ahead of or behind this device, set the station's date and time (or turn on automatic time). Shifts and handoffs use the station's clock.
+
+## Verdict thresholds
+
+Open **More > Verdict Thresholds** to change when a defect gives REVIEW or FAIL, whether any crack fails a tile, and how many counted defects fail a line run. Choose **Save** to apply the changes to new inspections, or **Reset to defaults** to go back to the server's values. Thresholds can't be changed while a line run is open.
+
+## Backups
+
+The station copies its inspection history and spot-check photos every night. Open
+**More > Backups** to see when the next backup runs, the backups kept (30 days by
+default) and whether the last one failed. A red message means history is not protected:
+tell your administrator.
+
+- **Back up now** makes a copy straight away, for example before an update.
+- **Verify** checks that a backup is complete and undamaged.
+
+Restoring a backup replaces all history, so it is not done from the app. Your
+administrator stops the CeraFlaw backend on the station and runs the restore there.
 
 ## Notes
 

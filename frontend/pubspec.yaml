@@ -1,7 +1,7 @@
 name: ceraflaw
 description: "CeraFlaw: AI ceramic tile defect inspection."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
@@ -10,7 +10,9 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_markdown_plus: ^1.0.0
+  flutter_secure_storage: ^11.2.0
   http: ^1.2.0
+  image_picker: ^1.2.4
   intl: ^0.20.0
   material_ui: ^1.14.0
   path_provider: ^2.1.0
@@ -24,6 +26,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/logo.png
+    - assets/brand/ceraflaw_mark.png
+    - assets/brand/ceraflaw_glyph.png
     - assets/marbletile.jpeg
     - assets/manual.md

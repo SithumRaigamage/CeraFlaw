@@ -1,11 +1,16 @@
 # CeraFlaw
 
 [![CI](https://github.com/SithumRaigamage/CeraFlaw/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/SithumRaigamage/CeraFlaw/actions/workflows/ci.yml)
+[![Website](https://img.shields.io/badge/website-CeraFlaw-24466E)](https://sithumraigamage.github.io/CeraFlaw-Website/)
 
 AI visual inspection for ceramic tiles. A camera watches tiles pass a counting
 line, a YOLO model detects **edge chipping**, **surface defects** and
 **line/cracks**, and each defect is counted once per batch. Operators run
 inspections and review production history from a desktop app.
+
+Website: <https://sithumraigamage.github.io/CeraFlaw-Website/>. The marketing site's
+source is the sibling repository `../CeraFlaw-Website`
+([SithumRaigamage/CeraFlaw-Website](https://github.com/SithumRaigamage/CeraFlaw-Website)).
 
 ## How it works
 
@@ -25,6 +30,16 @@ inspections and review production history from a desktop app.
 
 ## Quick start
 
+### One-command demo (recommended)
+
+Starts the Python backend with the built-in sample conveyor video and launches
+the Flutter app:
+
+```bash
+make setup    # first time only: creates .venv and runs flutter pub get
+make demo     # starts backend + macOS app (or ./scripts/dev.sh ios / chrome)
+```
+
 ### 1. Backend
 
 Needs Python 3.11 or later.
@@ -32,30 +47,25 @@ Needs Python 3.11 or later.
 ```bash
 cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python -m ceraflaw
+pip install -r requirements.txt -r requirements-dev.txt
+CERAFLAW_CAMERA=tests/data/sample.mp4 CERAFLAW_HOST=0.0.0.0 python -m ceraflaw
 ```
 
 The API is then at `http://127.0.0.1:5000`. Check it with
 `curl http://127.0.0.1:5000/api/health`.
 
-To try it without a camera, point it at the sample video:
+### 2. Mobile, Desktop & Web app
 
-```bash
-CERAFLAW_CAMERA=tests/data/sample.mp4 python -m ceraflaw
-```
-
-### 2. Desktop app
-
-Needs the Flutter stable SDK.
+Needs the Flutter stable SDK. Supports **iOS, Android, macOS, Windows, Linux, and Web**.
 
 ```bash
 cd frontend
 flutter pub get
-flutter run -d macos        # or windows / linux
+flutter run -d macos        # or ios / android / chrome / windows / linux
 ```
 
-The home screen shows **Backend connected** when the app can reach the API.
+To connect a physical phone on the same Wi-Fi, set the backend URL in **More → Settings**
+to `http://<your-computer-lan-ip>:5000`.
 
 ### Docker (backend only)
 
@@ -80,8 +90,17 @@ All backend settings are optional environment variables. See
 | `CERAFLAW_PORT` | `5000` | API port |
 | `CERAFLAW_DB_PATH` | `data/ceraflaw.db` | Inspection history database |
 | `CERAFLAW_CONFIDENCE` | `0.25` | Minimum detection confidence |
+| `CERAFLAW_REVIEW_CONF` / `CERAFLAW_FAIL_CONF` | `0.40` / `0.60` | REVIEW and FAIL confidence thresholds (ADR 0010) |
+| `CERAFLAW_CRACK_ALWAYS_FAILS` | `false` | Any crack is FAIL |
+| `CERAFLAW_RUN_FAIL_DEFECTS` | `5` | Counted defects at which a line run FAILs |
+| `CERAFLAW_MAX_UPLOAD_MB` | `20` | Largest spot-check upload |
+| `CERAFLAW_API_KEY` | empty | When set, every route but `/api/health` needs the `X-API-Key` header; enter the same key in the app's Settings |
+| `CERAFLAW_CORS_ORIGINS` | empty | Browser origins allowed to call the API; empty means pages served from this machine, `*` any site |
+| `CERAFLAW_ALLOWED_HOSTS` | empty | Host names clients may use besides `localhost` and IP addresses (e.g. `inspection-pc.local`); `*` turns the check off |
 | `CERAFLAW_LINE_X` / `CERAFLAW_LINE_OFFSET` | `512` / `15` | Counting line position and tolerance (px, on a 1024x768 frame) |
 | `CERAFLAW_SHOW_WINDOW` | `0` | `1` opens an OpenCV preview window |
+| `CERAFLAW_BACKUP_ENABLED` | `1` | `0` turns off the nightly backup schedule (manual backups through the API still work) |
+| `CERAFLAW_BACKUP_DIR` / `CERAFLAW_BACKUP_TIME` / `CERAFLAW_BACKUP_RETENTION_DAYS` | `data/backups` / `02:00` / `30` | Nightly backups (CF-2308); use a second disk or share |
 
 The app's backend address is set in **Settings** inside the app.
 
@@ -89,13 +108,19 @@ The app's backend address is set in **Settings** inside the app.
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/health` | Liveness and version |
-| POST | `/api/detection/start` | Body `{"batch_id": "...", "tile_size": "60x60"}` |
+| GET | `/api/health` | Liveness, version, and active model |
+| POST | `/api/inspect/image` | Instant photo spot-check with verdict, bboxes, and annotated JPEG |
+| POST | `/api/detection/start` | Body `{"batch_id": "...", "tile_size": "60x60", "source": "demo"}` |
 | POST | `/api/detection/stop` | Stops detection and saves the run to history |
-| GET | `/api/detection/status` | Running flag, batch, live counts, last error |
+| GET | `/api/detection/status` | Running flag, batch, live counts, active model, last error |
 | GET | `/api/detection/frame` | Latest annotated frame (JPEG) |
 | GET | `/api/detection/stream` | Live MJPEG stream |
+| GET | `/api/analytics/summary` | KPI summary, pass rate, and defect distribution |
+| GET / POST | `/api/models` / `/api/models/select` | List or hot-swap YOLO weights |
 | GET / DELETE | `/api/history` | List or clear saved inspections |
+| GET | `/api/history/export` | Download production history as CSV |
+| GET / POST | `/api/backups` | List backups and the schedule, or make one now |
+| GET / POST | `/api/backups/{name}` / `.../verify` | Download or verify a backup |
 
 ## Models
 

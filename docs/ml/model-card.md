@@ -65,18 +65,29 @@ licence on CeraFlaw's code. Resolve this before distributing builds widely.
 
 ## Retraining
 
-1. Collect images from the real station camera, label them in YOLO format with the
-   same class order as `classes.txt`.
+Follow the [dataset plan](dataset-plan.md). In short:
+
+1. Collect and label images per the plan, with a `tile_id` for every image, and check
+   them with `scripts/dataset_tools.py validate`, `splits --freeze test.sha256` (then
+   `--frozen` on every later run) and `balance --strict`. Use `augment --balance` on train
+   for rare classes (see the [dataset card](dataset-card.md)).
 2. Train with Ultralytics, for example
-   `yolo detect train model=yolov8n.pt data=ceraflaw.yaml epochs=100 imgsz=640`.
-3. Compare the new `best.pt` against the current default on the **same** held-out set
-   with `yolo detect val`.
-4. Copy the weights to `backend/models/`, update this card's table, and record the
-   change in `CHANGELOG.md`.
+   `yolo detect train model=yolo11s.pt data=ceraflaw.yaml epochs=200 imgsz=1024 flipud=0.5`.
+3. Pick the threshold on val, then score the new `best.pt` and the current default on the
+   **same** frozen test split with `scripts/evaluate_per_tile.py` and `yolo detect val`.
+   It ships only if it meets the gate in [ADR 0011](../architecture/adr/0011-per-tile-model-gate.md):
+   mAP50 ≥ 0.80 and per-tile recall ≥ 0.95 for each class.
+4. Copy the weights to `backend/models/`, update this card's table (with the dataset
+   version and threshold), and record the change in `CHANGELOG.md`.
 5. Run the backend on `tests/data/sample.mp4` and a real recording to check counts.
+6. For phones, export and parity-check per [on-device export](on-device-export.md), with
+   `scripts/export_model.py export` and `export_model.py parity`.
 
 ## Open items
 
-- Record the dataset: source, number of images per class, train/val/test split.
-- Evaluate all models on one shared test set so they can be compared fairly.
-- Measure per-tile recall on recorded line video.
+- Record the dataset: source, number of images per class, train/val/test split
+  (procedure in the [dataset plan](dataset-plan.md)).
+- Evaluate all models on one shared test set:
+  `scripts/benchmark_models.py --dataset DATA --split test` once the frozen split exists.
+- Measure per-tile recall (`scripts/evaluate_per_tile.py`) on the frozen split, then on
+  recorded line video (CF-1503).

@@ -1,11 +1,11 @@
 {
-    "name": "ceraflaw",
-    "short_name": "ceraflaw",
+    "name": "CeraFlaw",
+    "short_name": "CeraFlaw",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#14263F",
+    "theme_color": "#24466E",
+    "description": "AI visual inspection for ceramic tiles.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

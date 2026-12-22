@@ -3,9 +3,10 @@ import 'package:http/http.dart' as http;
 
 import 'api/ceraflaw_api.dart';
 import 'app_scope.dart';
-import 'screens/home_screen.dart';
+import 'screens/app_shell.dart';
 import 'services/notes_repository.dart';
 import 'services/settings_controller.dart';
+import 'theme/app_theme.dart';
 
 class CeraFlawApp extends StatefulWidget {
   const CeraFlawApp({
@@ -35,11 +36,17 @@ class _CeraFlawAppState extends State<CeraFlawApp> {
   }
 
   CeraFlawApi _buildApi() => CeraFlawApi(
-      baseUrl: widget.settings.backendUrl, client: widget.httpClient);
+        baseUrl: widget.settings.backendUrl,
+        client: widget.httpClient,
+        apiKey: widget.settings.apiKey,
+      );
 
   void _onSettingsChanged() {
     setState(() {
-      if (_api.baseUrl != widget.settings.backendUrl) _api = _buildApi();
+      if (_api.baseUrl != widget.settings.backendUrl ||
+          _api.apiKey != widget.settings.apiKey) {
+        _api = _buildApi();
+      }
     });
   }
 
@@ -51,7 +58,6 @@ class _CeraFlawAppState extends State<CeraFlawApp> {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF37474F);
     return AppScope(
       settings: widget.settings,
       api: _api,
@@ -60,10 +66,9 @@ class _CeraFlawAppState extends State<CeraFlawApp> {
         title: 'CeraFlaw',
         debugShowCheckedModeBanner: false,
         themeMode: widget.settings.themeMode,
-        theme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.light),
-        darkTheme:
-            ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark),
-        home: const HomeScreen(),
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        home: const AppShell(),
       ),
     );
   }

@@ -71,3 +71,28 @@ def test_detect_motion(a, b, expected):
 
 def test_detect_motion_handles_missing_frames():
     assert detect_motion(None, None) is False
+
+
+def test_detections_below_min_confidence_are_ignored(blank_frame):
+    from ceraflaw.detector import DefectCounter
+
+    from .conftest import CLASSES, ScriptedPredictor
+
+    low = (502, 290, 522, 310, 0.2, 0)
+    counter = DefectCounter(
+        predict=ScriptedPredictor([[low]]), class_names=CLASSES, min_confidence=lambda: 0.25
+    )
+    counter.process_frame(blank_frame)
+    assert sum(counter.counts.values()) == 0
+
+
+def test_counted_crack_keeps_its_highest_confidence(blank_frame):
+    from ceraflaw.detector import DefectCounter
+
+    from .conftest import CLASSES, ScriptedPredictor
+
+    frames = [[(495, 290, 515, 310, conf, 2)] for conf in (0.4, 0.7, 0.5)]
+    counter = DefectCounter(predict=ScriptedPredictor(frames), class_names=CLASSES)
+    for _ in frames:
+        counter.process_frame(blank_frame)
+    assert counter.counted_confidences("line_crack") == [0.7]

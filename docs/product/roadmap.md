@@ -36,7 +36,7 @@ in the [2.0 backlog](backlog-v2.md). In short:
 
 | Release | Theme |
 |---|---|
-| 1.5 | Dataset and model foundation (epics 14, 15, start of 16) |
+| 1.5 | Dataset and model foundation (epics 14, 15, start of 16), including open datasets, the eight-class taxonomy and RF-DETR (CF-1413, CF-1414, CF-1511, CF-1512, CF-1611; ADR 0012) |
 | 2.0 | Mobile app MVP: phone as line remote, accounts, cloud sync, alerts, redesigned core UI (epics 11, 13, 17, 19) |
 | 2.1 | On-device inspection with the phone camera (epic 12) |
 | 2.2 | Reports, analytics and evidence (epic 18) |
