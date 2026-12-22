@@ -6,6 +6,8 @@ All notable changes to CeraFlaw are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-22
+
 ### Summary
 - **Sprint 1 closed (CF-2504 to CF-2509):** batch merge and per-record batch ID
   correction from the Batch view, **Mark as demo / production** in record detail, a
@@ -23,8 +25,8 @@ All notable changes to CeraFlaw are recorded here. The format follows
   balanced augmentation, and Core ML / LiteRT export with parity checks.
 - **App and API polish:** alert filtering and paging, history CSV export filters,
   offline and LAN recovery flows.
-- **Verified for this release:** backend ruff clean and 222 tests passing; frontend
-  `dart format` clean, `flutter analyze` clean and 209 tests passing; real YOLO on
+- **Verified for this release:** backend ruff clean and 262 tests passing; frontend
+  `dart format` clean, `flutter analyze` clean and 228 tests passing; real YOLO on
   `frontend/assets/marbletile.jpeg` returns PASS in 16.5 ms median (`model_n`), and a
   live run on the sample video counts 1 line/crack and ends as REVIEW.
 - **Photo gate:** white and cream glazed tiles are no longer refused as "over-exposed";
