@@ -20,8 +20,11 @@ within 30 days for confirmed issues.
 
 CeraFlaw is designed for a single inspection station on a trusted local network.
 
-- The backend API has **no authentication** and allows cross-origin requests. Anyone who
-  can reach the port can start or stop inspections and delete history.
+- The backend API has **no authentication unless `CERAFLAW_API_KEY` is set**. Without it,
+  anyone who can reach the port can start or stop inspections and delete history. Set a
+  long random key whenever the backend is reachable from another machine.
+- Browsers may only call the API from pages served by the same machine, unless
+  `CERAFLAW_CORS_ORIGINS` allows more.
 - By default it listens only on `127.0.0.1`. The Docker image listens on `0.0.0.0`
   inside the container; publish it as `-p 127.0.0.1:5000:5000` unless the app runs on
   another machine.
@@ -32,4 +35,5 @@ CeraFlaw is designed for a single inspection station on a trusted local network.
 - The camera feed may show people. Follow your site's rules on recording and do not
   expose the stream outside the plant network.
 
-API key support is planned (user story CF-1008).
+Every change is scanned for vulnerable packages, secrets and insecure code. See
+[automated scanning](docs/architecture/security-architecture.md#4-automated-scanning-cf-2206).

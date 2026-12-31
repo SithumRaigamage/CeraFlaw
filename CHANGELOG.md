@@ -6,6 +6,15 @@ All notable changes to CeraFlaw are recorded here. The format follows
 
 ## [Unreleased]
 
+### Security
+- Every push and pull request is scanned for vulnerable Python and Dart packages, leaked
+  secrets and insecure code (CF-2206). High-severity findings block merging; a weekly
+  run catches advisories published later.
+
+### Changed
+- Raised minimum backend versions: Flask 3.1.3, Flask-Cors 6.0.5, Pillow 13,
+  pillow-heif 1.9 and Ultralytics 8.4.249. Python 3.11 is still supported.
+
 ## [1.1.0] - 2026-12-22
 
 ### Summary

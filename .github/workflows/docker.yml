@@ -5,6 +5,9 @@ on:
     branches: [main, develop]
     paths: ["backend/**", ".github/workflows/docker.yml"]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Docker build

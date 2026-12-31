@@ -1,0 +1,109 @@
+name: Security scan
+
+# CF-2206. Called from ci.yml on every push and pull request, and run weekly because
+# new advisories appear without any change on our side.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    env:
+      OSV_VERSION: v2.8.1
+      OSV_SHA256: 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Install scanners
+        run: |
+          pip install uv pip-audit
+          curl -sSfLo osv-scanner "https://github.com/google/osv-scanner/releases/download/$OSV_VERSION/osv-scanner_linux_amd64"
+          echo "$OSV_SHA256  osv-scanner" | sha256sum -c
+          chmod +x osv-scanner
+      # Resolve direct and transitive versions without installing PyTorch.
+      - name: Resolve Python dependencies
+        run: |
+          mkdir -p audit
+          uv pip compile -q backend/requirements.txt backend/requirements-dev.txt \
+            --python-version 3.11 --no-annotate --no-header -o audit/requirements.txt
+      # pip-audit has no severity data, so it reports and the OSV gate below decides.
+      # Exit code 1 means "vulnerabilities found"; anything higher is a broken audit.
+      - name: pip-audit (report)
+        run: |
+          code=0
+          pip-audit -r audit/requirements.txt --no-deps --disable-pip --desc off \
+            > audit/pip-audit.txt 2>&1 || code=$?
+          cat audit/pip-audit.txt
+          { echo "### pip-audit"; echo '```'; cat audit/pip-audit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -le 1 ]
+      - name: dart pub outdated (report)
+        working-directory: frontend
+        run: |
+          flutter pub get
+          dart pub outdated | tee ../audit/pub-outdated.txt
+          { echo "### dart pub outdated"; echo '```'; cat ../audit/pub-outdated.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Fail on high-severity advisories (Python and Dart)
+        run: |
+          git checkout -- frontend/pubspec.lock
+          code=0
+          ./osv-scanner scan source -L audit/requirements.txt -L frontend/pubspec.lock \
+            --config osv-scanner.toml --format json > audit/osv.json || code=$?
+          [ "$code" -le 1 ] || exit "$code"
+          cd backend && python -m scripts.security_gate osv ../audit/osv.json
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          curl -sSfLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  gitleaks.tar.gz" | sha256sum -c
+          tar -xzf gitleaks.tar.gz gitleaks
+      # Any secret fails, in any commit: once pushed, it must be revoked.
+      - run: ./gitleaks git . --redact --no-banner --verbose
+
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # CodeQL has no Dart support; `flutter analyze` covers the app.
+        language: [python, actions]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
+          output: ${{ runner.temp }}/sarif
+      - name: Fail on high-severity findings
+        working-directory: backend
+        run: python3 -m scripts.security_gate sarif "$RUNNER_TEMP/sarif"

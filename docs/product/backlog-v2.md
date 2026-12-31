@@ -168,7 +168,7 @@ Goal: a plant can install it without a terminal, and a phone can connect safely 
 | Must | CF-1007 / CF-2105 | Desktop installer and backend service | Given I install the desktop release, then the bundled backend starts with the app (or as a system service) and stops on quit; a power cut restarts it. |
 | Must | CF-2308 | Backup and restore (done) | Nightly backups of the database and images with 30-day retention; restore is documented and tested each release. |
 | Must | CF-2201 | Encrypted connections | TLS for cloud/on-prem; stations use TLS or a pinned certificate on the LAN. |
-| Must | CF-2206 | Dependency and secret scanning | CI runs pip-audit, dart pub outdated, CodeQL and secret scanning; fails on high-severity findings. |
+| Must | CF-2206 | Dependency and secret scanning (done) | CI runs pip-audit, dart pub outdated, CodeQL and secret scanning; fails on high-severity findings. |
 | Must | CF-2510 | Release licence and store readiness | Written licence decision for Ultralytics weights (commercial licence, AGPL release or another detector) recorded in an ADR; dependency licence list; signed iOS/Android/desktop builds; store metadata, privacy declaration and screenshots ready. |
 | Must | CF-1101 / CF-1102 / CF-1103 | Mobile app shell | Signed iOS and Android builds from the same tag; bottom navigation on phones, side rail over 840 px; widget tests at phone, tablet and desktop. |
 | Should | CF-1107 | Offline queue for phone spot-checks | Offline spot-checks are saved on the device as Pending sync, upload automatically when the station returns, and conflicts are shown. |
@@ -1308,7 +1308,7 @@ Protect data and meet the expectations of industrial customers.
 
 **As a** Maintainer, **I want** automatic scanning for vulnerable dependencies and leaked secrets, **so that** security problems are caught in CI.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Done (`security.yml`, part of the required **CI passed** check and run weekly; gate in `backend/scripts/security_gate.py`)
 
 - Then CI runs dependency audit (pip-audit, `dart pub outdated`), CodeQL and secret scanning, and fails on high-severity findings.
 

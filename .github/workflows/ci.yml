@@ -15,6 +15,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   changes:
     name: Detect changes
@@ -70,10 +73,18 @@ jobs:
     if: needs.changes.outputs.frontend == 'true'
     uses: ./.github/workflows/frontend.yml
 
+  # Always runs: a secret or a vulnerable package can arrive in any folder.
+  security:
+    name: Security
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/security.yml
+
   ci-passed:
     name: CI passed
     if: always()
-    needs: [changes, backend, frontend]
+    needs: [changes, backend, frontend, security]
     runs-on: ubuntu-latest
     steps:
       - env:
