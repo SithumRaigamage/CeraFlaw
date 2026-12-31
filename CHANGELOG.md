@@ -15,6 +15,7 @@ All notable changes to CeraFlaw are recorded here. The format follows
 ### Fixed
 - The first photo or line run after a start no longer fails with "no answer within 5 s"
   while the model is loading.
+- The backend no longer fails on Windows with "unknown timezone: 'UTC'".
 
 ### Security
 - Every push and pull request is scanned for vulnerable Python and Dart packages, leaked
