@@ -154,4 +154,7 @@ and you can also open it from the app.
 
 ## License
 
-CeraFlaw is released under the [MIT License](LICENSE).
+CeraFlaw is open source under the [GNU Affero General Public License v3.0](LICENSE).
+If you let people use a modified version over a network, you must offer them its source.
+Versions up to 1.1.0 were released under MIT; see [NOTICE](NOTICE) and
+[ADR 0014](docs/architecture/adr/0014-agpl-licence.md).

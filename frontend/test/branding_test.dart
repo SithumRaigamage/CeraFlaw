@@ -37,6 +37,26 @@ void main() {
         expect(find.text('Welcome to CeraFlaw'), findsOneWidget);
       });
 
+      testWidgets('More shows where to get the source code', (tester) async {
+        await pumpApp(tester, size: size);
+        await tester.tap(find.text('More'));
+        await tester.pumpAndSettle();
+        final tile = find.byKey(const ValueKey('open-licences'));
+        await tester.scrollUntilVisible(tile, 200,
+            scrollable: find.byType(Scrollable).last);
+        await tester.ensureVisible(tile);
+        await tester.pumpAndSettle();
+        await tester.tap(tile);
+        // The page shows a spinner while it collects licences: never settles.
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.textContaining('github.com/SithumRaigamage/CeraFlaw'),
+            findsOneWidget);
+        expect(find.textContaining('Affero'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('hero Start Line Station opens the Live Line tab',
           (tester) async {
         await pumpApp(tester, size: size);

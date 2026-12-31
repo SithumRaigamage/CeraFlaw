@@ -50,6 +50,8 @@ paths:
                   active_model: { type: string, example: model_n.pt }
                   station: { type: string, example: line-1-pc }
                   server_time: { type: string, format: date-time }
+                  license: { type: string, example: AGPL-3.0-only, description: SPDX identifier }
+                  source_url: { type: string, format: uri, description: Where to get the source of this version }
   /api/detection/start:
     post:
       tags: [detection]

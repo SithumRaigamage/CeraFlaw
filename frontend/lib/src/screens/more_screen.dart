@@ -11,6 +11,15 @@ import 'notes_screen.dart';
 import 'settings_screen.dart';
 import 'thresholds_screen.dart';
 
+/// AGPL-3.0 section 13: tell everyone who uses CeraFlaw how to get its source.
+/// If you distribute a modified version, change this to your own source.
+const sourceNotice = 'Copyright 2024-2026 Sithum Raigamage and the CeraFlaw '
+    'contributors.\n\n'
+    'CeraFlaw is free software under the GNU Affero General Public License, '
+    'version 3. You may use, change and share it under that licence. It comes '
+    'with no warranty.\n\n'
+    'Source code: https://github.com/SithumRaigamage/CeraFlaw';
+
 class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
 
@@ -206,6 +215,23 @@ class _MoreScreenState extends State<MoreScreen> {
                     subtitle: const Text('Nightly copies of history & photos'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => _open(context, const BackupsScreen()),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    key: const ValueKey('open-licences'),
+                    leading: const Icon(Icons.code),
+                    title: const Text('Source code and licences'),
+                    subtitle: const Text('Free software under AGPL-3.0'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => showLicensePage(
+                      context: context,
+                      applicationName: 'CeraFlaw',
+                      applicationIcon: const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: BrandMark(size: 64),
+                      ),
+                      applicationLegalese: sourceNotice,
+                    ),
                   ),
                 ],
               ),

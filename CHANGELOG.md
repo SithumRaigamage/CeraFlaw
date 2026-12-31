@@ -12,8 +12,14 @@ All notable changes to CeraFlaw are recorded here. The format follows
   run catches advisories published later.
 
 ### Changed
+- **Licence:** CeraFlaw is now released under AGPL-3.0 instead of MIT, matching the
+  Ultralytics detector it runs on (ADR 0014). Versions up to 1.1.0 remain under MIT.
 - Raised minimum backend versions: Flask 3.1.3, Flask-Cors 6.0.5, Pillow 13,
   pillow-heif 1.9 and Ultralytics 8.4.249. Python 3.11 is still supported.
+
+### Added
+- **More > Source code and licences** shows where to get CeraFlaw's source, its licence
+  and the licences of the packages in the app. `GET /api/health` reports both as well.
 
 ## [1.1.0] - 2026-12-22
 

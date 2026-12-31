@@ -58,10 +58,9 @@ inspector.
 
 ## Licensing
 
-CeraFlaw's own code is MIT licensed. Ultralytics YOLOv8 is AGPL-3.0, and so are
-weights trained with it unless an Ultralytics Enterprise licence is held. Builds that
-bundle Ultralytics or these weights carry AGPL-3.0 obligations regardless of the MIT
-licence on CeraFlaw's code. Resolve this before distributing builds widely.
+CeraFlaw, Ultralytics YOLOv8 and the weights trained with it are all AGPL-3.0
+([ADR 0014](../architecture/adr/0014-agpl-licence.md)). Anyone who receives a build must
+be able to get the matching source.
 
 ## Retraining
 

@@ -26,7 +26,7 @@ from flask_cors import CORS
 from PIL import Image, ImageOps, UnidentifiedImageError
 from werkzeug.exceptions import HTTPException
 
-from . import __version__
+from . import LICENSE, SOURCE_URL, __version__
 from .alerts import AlertRules
 from .backup import BackupInProgress, BackupManager, BackupScheduler, parse_backup_time
 from .batches import validate_batch_id
@@ -739,6 +739,8 @@ def create_app(
                 "active_model": active_model_name(),
                 "station": config.station_name,
                 "server_time": datetime.now(UTC).isoformat(timespec="seconds"),
+                "license": LICENSE,
+                "source_url": SOURCE_URL,
             }
         )
 
