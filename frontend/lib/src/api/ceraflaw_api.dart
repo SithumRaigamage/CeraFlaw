@@ -72,6 +72,10 @@ class CeraFlawApi {
   /// longer than an ordinary request on a station with years of photos.
   static const _backupTimeout = Duration(seconds: 120);
 
+  /// Requests that may load a model first. The first load after installing can
+  /// take well over ten seconds.
+  static const _modelTimeout = Duration(seconds: 90);
+
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
 
   Future<http.Response> _send(Future<http.Response> request,
@@ -139,11 +143,13 @@ class CeraFlawApi {
       if (source != null) 'source': source,
       if (confirmTileSize) 'confirm_tile_size': true,
     };
-    final r = await _send(_client.post(
-      _uri('/api/detection/start'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode(payload),
-    ));
+    final r = await _send(
+        _client.post(
+          _uri('/api/detection/start'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(payload),
+        ),
+        timeout: _modelTimeout);
     return DetectionStatus.fromJson(_json(r));
   }
 
@@ -310,22 +316,24 @@ class CeraFlawApi {
     String? overrideBy,
     String? overrideReason,
   }) async {
-    final r = await _send(_client.post(
-      _uri('/api/inspect/image'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'image_base64': base64Encode(imageBytes),
-        'batch_id': batchId,
-        'tile_size': tileSize,
-        'operator': operator.trim(),
-        'save': save,
-        if (isDemo) 'is_demo': true,
-        if (overrideBy != null && overrideReason != null) ...{
-          'override_by': overrideBy,
-          'override_reason': overrideReason,
-        },
-      }),
-    ));
+    final r = await _send(
+        _client.post(
+          _uri('/api/inspect/image'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'image_base64': base64Encode(imageBytes),
+            'batch_id': batchId,
+            'tile_size': tileSize,
+            'operator': operator.trim(),
+            'save': save,
+            if (isDemo) 'is_demo': true,
+            if (overrideBy != null && overrideReason != null) ...{
+              'override_by': overrideBy,
+              'override_reason': overrideReason,
+            },
+          }),
+        ),
+        timeout: _modelTimeout);
     return SpotCheckResult.fromJson(_json(r));
   }
 
@@ -347,11 +355,13 @@ class CeraFlawApi {
   }
 
   Future<String> selectModel(String modelName) async {
-    final r = await _send(_client.post(
-      _uri('/api/models/select'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'model': modelName}),
-    ));
+    final r = await _send(
+        _client.post(
+          _uri('/api/models/select'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'model': modelName}),
+        ),
+        timeout: _modelTimeout);
     return _json(r)['active_model'] as String? ?? modelName;
   }
 

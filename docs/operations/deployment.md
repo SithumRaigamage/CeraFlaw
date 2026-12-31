@@ -13,7 +13,39 @@ and the desktop app. The backend can also run on a separate machine.
 | Camera | 720p USB webcam | 1080p industrial USB3 or GigE/RTSP camera with fixed focus and exposure |
 | Lighting | Even room light | Diffuse LED panel over the conveyor, no direct glare |
 
-## Option A: native install (recommended for USB cameras)
+## Desktop app only (simplest)
+
+1. Download the app for your system from the GitHub release, unpack it and open it. The
+   macOS build needs Apple silicon. The builds are not signed yet, so the first launch
+   needs right-click, **Open** on macOS, or **More info**, **Run anyway** on Windows.
+2. Wait for the home screen. The first start can take a minute.
+3. Allow the camera when macOS asks.
+
+The app starts its own backend and stops it on quit. It does not start by itself after a
+power cut; use Option A for a station that must.
+
+Data, `backend.log` and optional settings are in the `station` folder:
+
+| System | Folder |
+|---|---|
+| macOS | `~/Library/Containers/<app id>/Data/Library/Application Support/<app id>/station` |
+| Windows | `station` inside CeraFlaw's folder in `%APPDATA%` |
+| Linux | `station` inside CeraFlaw's folder in `~/.local/share` |
+
+To change a setting such as the camera, create `station.env` there with one
+`CERAFLAW_NAME=value` per line (see [configuration](configuration.md)) and reopen the app:
+
+```ini
+CERAFLAW_CAMERA=1
+```
+
+To let phones connect, also set `CERAFLAW_HOST=0.0.0.0`, a fixed `CERAFLAW_PORT` and a long
+`CERAFLAW_API_KEY`, and enter the same key in the app's Settings.
+
+If you already run a backend on this computer, the app uses that one. Its history is not
+copied into the bundled backend.
+
+## Option A: separate backend (starts after a power cut)
 
 1. Install Python 3.11+ and Git.
 2. Get the code: download the `CeraFlaw-vX.Y.Z-backend.tar.gz` release asset, or clone the repository.

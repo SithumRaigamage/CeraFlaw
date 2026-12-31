@@ -13,7 +13,22 @@ String errorAdvice(BuildContext context, Object? error) {
     return 'The backend answered with an error. Try again, or check the '
         'backend log.';
   }
-  return currentOfflineAdvice(AppScope.of(context).api.baseUrl);
+  return _offlineAdvice(context);
+}
+
+/// Why nothing answers: the bundled backend's own problem when it has one.
+String _offlineAdvice(BuildContext context) {
+  final scope = AppScope.of(context);
+  return scope.localBackend?.problem ?? currentOfflineAdvice(scope.api.baseUrl);
+}
+
+/// Restart the bundled backend if it gave up, then run [recheck].
+Future<void> _retry(BuildContext context, VoidCallback recheck) async {
+  final backend = AppScope.of(context).localBackend;
+  if (backend != null && backend.problem != null) await backend.restart();
+  // Let the app switch to the new address first.
+  await WidgetsBinding.instance.endOfFrame;
+  if (context.mounted) recheck();
 }
 
 /// Opens Settings so the operator can fix the backend address.
@@ -35,7 +50,7 @@ class OfflineActions extends StatelessWidget {
         children: [
           OutlinedButton.icon(
             key: const ValueKey('offline-retry'),
-            onPressed: onRetry,
+            onPressed: () => _retry(context, onRetry),
             icon: const Icon(Icons.refresh),
             label: const Text('Retry'),
           ),
@@ -55,6 +70,7 @@ Future<void> showOfflineHelp(
   required VoidCallback onRetry,
 }) {
   final url = AppScope.of(context).api.baseUrl;
+  final advice = _offlineAdvice(context);
   final textTheme = Theme.of(context).textTheme;
   return showAdaptiveDetail(
     context,
@@ -68,7 +84,7 @@ Future<void> showOfflineHelp(
         SelectableText(url,
             style: textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 12),
-        Text(currentOfflineAdvice(url), style: textTheme.bodyMedium),
+        Text(advice, style: textTheme.bodyMedium),
         const SizedBox(height: 16),
         Builder(
           builder: (ctx) => Wrap(
@@ -79,7 +95,7 @@ Future<void> showOfflineHelp(
                 key: const ValueKey('offline-help-retry'),
                 onPressed: () {
                   Navigator.of(ctx).pop();
-                  onRetry();
+                  _retry(context, onRetry);
                 },
                 icon: const Icon(Icons.refresh),
                 label: const Text('Check again'),

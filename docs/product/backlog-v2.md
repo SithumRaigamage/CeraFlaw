@@ -1248,7 +1248,7 @@ Run many stations across lines and plants with little effort.
 
 **As a** Maintainer, **I want** installers that set up the backend as a system service, **so that** stations start automatically after power cuts.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* In progress: the app starts its bundled backend (CF-1007); installers and starting after a power cut are still to do
 
 - Then Windows, macOS and Linux installers register the backend as a service with automatic restart (covers CF-1007 for desktop).
 

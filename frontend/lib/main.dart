@@ -2,6 +2,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'src/app.dart';
+import 'src/services/local_backend.dart';
 import 'src/services/settings_controller.dart';
 import 'src/widgets/launch_screen.dart';
 
@@ -13,5 +14,8 @@ Future<void> main() async {
   final settings = await SettingsController.load(
     secureStorage: const FlutterSecureStorage(),
   );
-  runApp(CeraFlawApp(settings: settings));
+  runApp(CeraFlawApp(
+    settings: settings,
+    localBackend: LocalBackend.bundled(),
+  ));
 }

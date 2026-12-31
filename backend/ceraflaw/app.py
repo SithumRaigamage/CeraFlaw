@@ -1597,6 +1597,7 @@ def create_app(
     handoff_scheduler = HandoffScheduler(db, build_handoff, config.timezone, shifts)
 
     app.extensions["ceraflaw"] = {
+        "worker": active_worker,
         "backups": backups,
         "backup_scheduler": backup_scheduler,
         "handoff_scheduler": handoff_scheduler,

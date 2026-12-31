@@ -19,5 +19,6 @@ supersedes an earlier one instead.
 | [0011](0011-per-tile-model-gate.md) | Per-tile recall on a frozen, tile-grouped test split gates model releases | Accepted |
 | [0012](0012-rf-detr-and-extended-taxonomy.md) | RF-DETR detector, eight-class taxonomy and counts stored as data | Proposed |
 | [0013](0013-backups.md) | Nightly zip backups with offline restore | Accepted |
+| [0015](0015-bundled-backend.md) | Bundle the backend inside the desktop app | Accepted |
 
 New records: copy [template.md](template.md), take the next number, and add a row above.

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ceraflaw/src/app.dart';
+import 'package:ceraflaw/src/services/local_backend.dart';
 import 'package:ceraflaw/src/services/notes_repository.dart';
 import 'package:ceraflaw/src/services/settings_controller.dart';
 import 'package:flutter/widgets.dart';
@@ -1023,6 +1024,7 @@ Future<FakeBackend> pumpApp(
   Size size = const Size(1400, 1000),
   bool darkMode = false,
   Map<String, Object> prefs = const {},
+  LocalBackend? localBackend,
 }) async {
   final fake = backend ?? FakeBackend();
   tester.view.physicalSize = size;
@@ -1035,6 +1037,7 @@ Future<FakeBackend> pumpApp(
     }),
     httpClient: fake.client,
     notes: tempNotes(),
+    localBackend: localBackend,
   ));
   await tester.pumpAndSettle();
   return fake;

@@ -30,3 +30,7 @@ frontend/notes.json
 frontend/production_history.json
 backend/data/
 .claude/settings.local.json
+
+# PyInstaller output
+backend/build/
+backend/dist/

@@ -7,6 +7,7 @@ Python 3.11+, Flask 3 served by Waitress, Ultralytics YOLO, OpenCV, SQLite.
 | File | What it does |
 |---|---|
 | `ceraflaw/__main__.py` | Entry point: builds `Config`, logging, serves `create_app` with Waitress (8 threads). |
+| `ceraflaw/managed.py` | `--managed DIR` mode for the desktop app (ADR 0015): free port, JSON lines on stdout, file lock, stops when stdin closes. Bundled with `packaging/` (PyInstaller spec, `smoke_test.py`). |
 | `ceraflaw/config.py` | Frozen `Config` dataclass; each field reads `CERAFLAW_<NAME>`. Add new settings here only. |
 | `ceraflaw/app.py` | `create_app(config, worker=None, db=None)`. All routes. Run state in a `state` dict guarded by `run_lock`; inference under `predict_lock`; thresholds in a `ThresholdStore`. Errors via `error(message, status)` -> `{"error": ...}`, plus global JSON handlers. |
 | `ceraflaw/worker.py` | `DetectionWorker`: daemon thread, lazy model load on first `start()`, catches exceptions into `.error`, publishes count snapshots and a rate-limited JPEG under a lock, `on_progress` checkpoint callback. |
