@@ -4,8 +4,9 @@ CeraFlaw is an AI visual inspection system for ceramic tiles. A camera watches t
 
 ## Before you start
 
-1. Start the CeraFlaw backend on the inspection computer (`python -m ceraflaw` in the `backend` folder).
-2. Open CeraFlaw. The home screen shows **Backend connected** in green when the app can reach it. If it shows **Backend offline**, check that the backend is running and that the address in **Settings** is correct.
+1. Open CeraFlaw on the inspection computer. It starts its own inspection service, called the backend. The first start after installing can take a minute.
+2. The home screen shows **Backend connected** in green when everything is ready. If it shows **Backend offline**, tap it to see what is wrong and try again.
+3. On a phone or tablet, enter the inspection computer's address in **Settings** first.
 
 ## Camera setup
 
@@ -157,4 +158,4 @@ Enter a title and message and choose **Add** to keep a note, for example about a
 ## Settings
 
 - **Dark mode** switches the whole app between light and dark themes.
-- **Backend address** is where the app finds the CeraFlaw backend. The default is `http://127.0.0.1:5000`.
+- **Backend address** is where the app finds the CeraFlaw backend. Leave the default, `http://127.0.0.1:5000`, to use the one built into the desktop app.

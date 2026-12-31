@@ -61,7 +61,7 @@ and keep the summary table in sync.
 | CF-1004 | Get desktop builds from a tagged release | Must | Done |
 | CF-1005 | Trust CI before merging | Must | Done |
 | CF-1006 | Swap the model without code changes | Must | Done |
-| CF-1007 | Ship the backend with the desktop app | Should | To do |
+| CF-1007 | Ship the backend with the desktop app | Should | Done |
 | CF-1008 | Protect the API on a shared network | Could | Superseded by CF-2509 |
 | CF-2308 | Back up and restore the inspection history | Must | Done |
 
@@ -393,7 +393,7 @@ and keep the summary table in sync.
 
 **As an** Inspector, **I want** the app to start its own backend, **so that** I open one program, not a terminal.
 
-*Priority:* Should · *Status:* To do
+*Priority:* Should · *Status:* Done (ADR 0015)
 
 - Given I install the desktop release, when I open it, then a bundled backend starts automatically and stops when I quit.
 

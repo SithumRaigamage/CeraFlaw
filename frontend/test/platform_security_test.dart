@@ -64,14 +64,16 @@ void main() {
         expect(entitlements,
             contains('com.apple.security.files.user-selected.read-only'));
         expect(entitlements, isNot(contains('read-write')));
-        expect(
-            entitlements, isNot(contains('com.apple.security.device.camera')));
+        // The bundled backend inherits the app's sandbox (ADR 0015): it needs
+        // the camera and a listening socket, and nothing else.
+        expect(entitlements, contains('com.apple.security.device.camera'));
+        expect(entitlements, contains('com.apple.security.network.server'));
       });
     }
 
-    test('Release does not run a server', () {
-      expect(_read('macos/Runner/Release.entitlements'),
-          isNot(contains('com.apple.security.network.server')));
+    test('explains the camera permission', () {
+      expect(_read('macos/Runner/Info.plist'),
+          contains('<key>NSCameraUsageDescription</key>'));
     });
   });
 }

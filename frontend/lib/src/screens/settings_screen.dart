@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/ceraflaw_api.dart';
 import '../api/connection_hint.dart';
 import '../app_scope.dart';
+import '../services/local_backend.dart';
 import '../theme/app_theme.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -47,6 +48,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _url!.text = scope.settings.backendUrl;
     // Let the app rebuild its API client for the new address, then check it
     // straight away so the operator knows whether it works.
+    await scope.localBackend?.settled;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     String result;
@@ -176,6 +178,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       );
                     },
                   ),
+                  if (AppScope.of(context).localBackend?.state ==
+                      LocalBackendState.ready)
+                    const Text(
+                      'Using the backend built into this app.',
+                      key: ValueKey('built-in-backend'),
+                    ),
                   const SizedBox(height: 8),
                   Text(
                     'Settings are saved on this device only.',

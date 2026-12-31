@@ -37,7 +37,7 @@ Versions are the minimums declared in `backend/requirements.txt` and
 
 | Tool | Role |
 |---|---|
-| GitHub Actions | CI: `backend.yml` (ruff, pytest), `frontend.yml` (format, analyze, test), `docker.yml` (image build on PRs), `security.yml` (dependency, secret and CodeQL scans), `release.yml` (desktop builds and GitHub release on `v*` tags), `docs.yml` (markdown lint and link check) |
+| GitHub Actions | CI: `backend.yml` (ruff, pytest), `frontend.yml` (format, analyze, test), `docker.yml` (image build on PRs), `security.yml` (dependency, secret and CodeQL scans), `package.yml` (desktop apps with the bundled backend, tested on each system), `release.yml` (desktop builds and GitHub release on `v*` tags), `docs.yml` (markdown lint and link check) |
 | Docker | Backend image: `python:3.11-slim`, CPU PyTorch, health check on `/api/health` |
 | Dependabot | Weekly updates for pip, pub and GitHub Actions |
 | Git LFS (planned) | Model weights (`*.pt`) |

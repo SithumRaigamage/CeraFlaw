@@ -6,6 +6,16 @@ All notable changes to CeraFlaw are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- The desktop app contains the backend and starts and stops it by itself (CF-1007). No
+  Python or terminal is needed. Stations that already run a backend keep using it.
+- `python -m ceraflaw --managed DIR` runs the backend for a parent program: data in `DIR`,
+  any free port, settings from `DIR/station.env`.
+
+### Fixed
+- The first photo or line run after a start no longer fails with "no answer within 5 s"
+  while the model is loading.
+
 ### Security
 - Every push and pull request is scanned for vulnerable Python and Dart packages, leaked
   secrets and insecure code (CF-2206). High-severity findings block merging; a weekly
