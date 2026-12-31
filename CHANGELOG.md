@@ -6,6 +6,10 @@ All notable changes to CeraFlaw are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Licence:** CeraFlaw is now released under AGPL-3.0 instead of MIT, matching the
+  Ultralytics detector it runs on (ADR 0014). Versions up to 1.1.0 remain under MIT.
+
 ## [1.1.0] - 2026-12-22
 
 ### Summary

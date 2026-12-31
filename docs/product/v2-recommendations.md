@@ -135,8 +135,6 @@ public ceramic tile defect sets on Roboflow Universe and Mendeley Data.
 2. Choose cloud hosting (for example Firebase/Supabase for speed, or a self-hosted
    API for plants that need on-premise data).
 3. Agree the defect taxonomy with QC staff before relabelling.
-4. Licensing: the code is MIT, but Ultralytics models and weights trained with them are
-   AGPL-3.0 unless an Ultralytics Enterprise licence is bought. Decide before app store
-   release whether to buy that licence, release under AGPL, or move to a
-   permissively licensed detector.
+4. ~~Licensing~~: CeraFlaw is released under AGPL-3.0, matching Ultralytics
+   ([ADR 0014](../architecture/adr/0014-agpl-licence.md)).
 5. App store accounts (Apple Developer, Google Play) and who publishes.

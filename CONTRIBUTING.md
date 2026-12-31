@@ -89,6 +89,11 @@ cd frontend && dart format lib test && flutter analyze && flutter test
 npx markdownlint-cli2 "**/*.md"
 ```
 
+## Licence of contributions
+
+CeraFlaw is licensed under [AGPL-3.0](LICENSE). By contributing you agree that your
+contribution is released under the same licence.
+
 ## Model weights
 
 YOLO weights (`*.pt`) live in `backend/models/`. `model_n.pt` is the default. If you

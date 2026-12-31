@@ -1559,7 +1559,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Plant manager, **I want** the release to comply with model and app-store licences, **so that** I can legally sell and distribute the app.
 
-*Priority:* Must · *Status:* To do (Sprint 2)
+*Priority:* Must · *Status:* In progress (Sprint 2): licence decided, AGPL-3.0 (ADR 0014). Still to do: dependency licence list, source link in the app and API, signed builds, store metadata
 
 - Given the release uses Ultralytics weights, then a written decision (commercial licence, AGPL release or another detector) is recorded in an ADR and a dependency licence list is published.
 - Signed iOS, Android, macOS, Windows and Linux builds come from the same tag, with store metadata, privacy declarations and screenshots ready.

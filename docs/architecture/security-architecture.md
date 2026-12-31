@@ -68,5 +68,5 @@ flowchart LR
 
 ## 4. Licensing & Compliance
 
-- **Application Code:** MIT License (`LICENSE`).
+- **Application Code:** AGPL-3.0 (`LICENSE`, [ADR 0014](adr/0014-agpl-licence.md)); versions up to 1.1.0 were MIT (`NOTICE`).
 - **YOLO Weights (`ultralytics`):** Subject to AGPL-3.0 unless an Ultralytics Enterprise license is acquired. Commercial closed-source distribution requires either an Enterprise license or swapping the detector backend to a permissively licensed runtime (e.g. ONNX Runtime / Apache-2.0 detector).
