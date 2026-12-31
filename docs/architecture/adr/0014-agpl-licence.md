@@ -27,8 +27,8 @@ licence, an AGPL release, or another detector.
 - Harder: anyone who receives CeraFlaw may use, change and share it, including
   competitors. Closed-source editions are not possible while Ultralytics is included.
 - Harder: section 13 requires a modified version that people use over a network to offer
-  them its source. The app and API do not show a source link yet; add one before the next
-  release.
+  them its source. The app (**More > Source code and licences**) and `GET /api/health`
+  show the source address; whoever modifies CeraFlaw must change it (`SOURCE_URL`).
 - Risk: Apple's App Store terms have conflicted with GPL-family licences. An iOS build
   must not bundle Ultralytics or its weights, and the contributors should agree an App
   Store exception for their own code. Settle this in CF-1101 before publishing on iOS.

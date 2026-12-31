@@ -168,7 +168,7 @@ Goal: a plant can install it without a terminal, and a phone can connect safely 
 | Must | CF-1007 / CF-2105 | Desktop installer and backend service | Given I install the desktop release, then the bundled backend starts with the app (or as a system service) and stops on quit; a power cut restarts it. |
 | Must | CF-2308 | Backup and restore (done) | Nightly backups of the database and images with 30-day retention; restore is documented and tested each release. |
 | Must | CF-2201 | Encrypted connections | TLS for cloud/on-prem; stations use TLS or a pinned certificate on the LAN. |
-| Must | CF-2206 | Dependency and secret scanning | CI runs pip-audit, dart pub outdated, CodeQL and secret scanning; fails on high-severity findings. |
+| Must | CF-2206 | Dependency and secret scanning (done) | CI runs pip-audit, dart pub outdated, CodeQL and secret scanning; fails on high-severity findings. |
 | Must | CF-2510 | Release licence and store readiness | Written licence decision for Ultralytics weights (commercial licence, AGPL release or another detector) recorded in an ADR; dependency licence list; signed iOS/Android/desktop builds; store metadata, privacy declaration and screenshots ready. |
 | Must | CF-1101 / CF-1102 / CF-1103 | Mobile app shell | Signed iOS and Android builds from the same tag; bottom navigation on phones, side rail over 840 px; widget tests at phone, tablet and desktop. |
 | Should | CF-1107 | Offline queue for phone spot-checks | Offline spot-checks are saved on the device as Pending sync, upload automatically when the station returns, and conflicts are shown. |
@@ -1308,7 +1308,7 @@ Protect data and meet the expectations of industrial customers.
 
 **As a** Maintainer, **I want** automatic scanning for vulnerable dependencies and leaked secrets, **so that** security problems are caught in CI.
 
-*Priority:* Must · *Status:* To do
+*Priority:* Must · *Status:* Done (`security.yml`, part of the required **CI passed** check and run weekly; gate in `backend/scripts/security_gate.py`)
 
 - Then CI runs dependency audit (pip-audit, `dart pub outdated`), CodeQL and secret scanning, and fails on high-severity findings.
 
@@ -1559,7 +1559,7 @@ Make every PASS / REVIEW / FAIL trustworthy and traceable to a batch, shift, ope
 
 **As a** Plant manager, **I want** the release to comply with model and app-store licences, **so that** I can legally sell and distribute the app.
 
-*Priority:* Must · *Status:* In progress (Sprint 2): licence decided, AGPL-3.0 (ADR 0014). Still to do: dependency licence list, source link in the app and API, signed builds, store metadata
+*Priority:* Must · *Status:* In progress (Sprint 2): licence decided, AGPL-3.0 (ADR 0014). the app and API link to the source. Still to do: licence list for the bundled Python packages, signed builds, store metadata
 
 - Given the release uses Ultralytics weights, then a written decision (commercial licence, AGPL release or another detector) is recorded in an ADR and a dependency licence list is published.
 - Signed iOS, Android, macOS, Windows and Linux builds come from the same tag, with store metadata, privacy declarations and screenshots ready.

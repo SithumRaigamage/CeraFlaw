@@ -20,7 +20,7 @@ guard). Browser CORS is limited to pages served from this machine unless
 
 | Method | Path | Success | Errors |
 |---|---|---|---|
-| GET | `/api/health` | 200 `{"status": "ok", "version": "1.0.0", "active_model": "model_n.pt", "station": "...", "server_time": "..."}` | |
+| GET | `/api/health` | 200 `{"status": "ok", "version": "1.0.0", "active_model": "model_n.pt", "station": "...", "server_time": "...", "license": "AGPL-3.0-only", "source_url": "..."}` | |
 | POST | `/api/inspect/image` | 200 SpotCheckResult (verdict or RETAKE, counts, detections, thresholds, rule version, annotated JPEG); requires `operator`; accepts JPEG, PNG, HEIC with EXIF rotation | 400 invalid image or missing operator, 413 over `CERAFLAW_MAX_UPLOAD_MB`, 500 inference error |
 | POST | `/api/detection/start` | 201 Status (requires `operator`; optional `"source": "demo"`, `confirm_tile_size`) | 400 missing or invalid field, 409 already running or `tile_size_mismatch`, 500 camera or model failed to start |
 | POST | `/api/detection/stop` | 200 Status with final counts and `verdict` (`INCOMPLETE` if the worker failed or zero frames ran) | 409 not running |

@@ -37,6 +37,9 @@ def client(worker, db):
 
 def test_health(client):
     assert client.get("/api/health").json["status"] == "ok"
+    # AGPL section 13: every network user can find the source, even without a key
+    assert client.get("/api/health").json["license"] == "AGPL-3.0-only"
+    assert client.get("/api/health").json["source_url"].startswith("https://")
 
 
 def test_full_inspection_is_saved_to_history(client):

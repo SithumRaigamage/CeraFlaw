@@ -66,7 +66,31 @@ flowchart LR
 
 ---
 
-## 4. Licensing & Compliance
+## 4. Automated Scanning (CF-2206)
+
+`.github/workflows/security.yml` runs on every push and pull request as part of the
+required **CI passed** check, and every Monday.
+
+| Scan | Tool | Fails when |
+|---|---|---|
+| Python and Dart packages, direct and transitive | OSV-Scanner | An advisory scores 7.0 (CVSS high) or more, or has no score |
+| Python packages, second source | pip-audit | Never on findings: it has no severity data, so it only reports in the job summary |
+| Outdated Dart packages | `dart pub outdated` | Never on findings: reports in the job summary |
+| Secrets in the whole Git history | gitleaks | Any secret is found |
+| Backend and workflow code | CodeQL (`python`, `actions`) | A finding has security severity 7.0 or more |
+
+- **Gate:** `backend/scripts/security_gate.py` applies the threshold. A missing or
+  unreadable report fails, so a broken scan never looks like a clean one.
+- **Accepting an advisory:** add it to `osv-scanner.toml` with a reason and an expiry
+  date, only after checking that CeraFlaw does not use the affected code.
+- **Leaked secret:** revoke it first. Removing the commit is not enough.
+- **Not covered:** CodeQL has no Dart support, so the app relies on `flutter analyze`.
+  The Docker base image's system packages and the native iOS, Android and desktop
+  dependencies are not scanned.
+
+---
+
+## 5. Licensing & Compliance
 
 - **Application Code:** AGPL-3.0 (`LICENSE`, [ADR 0014](adr/0014-agpl-licence.md)); versions up to 1.1.0 were MIT (`NOTICE`).
 - **YOLO Weights (`ultralytics`):** Subject to AGPL-3.0 unless an Ultralytics Enterprise license is acquired. Commercial closed-source distribution requires either an Enterprise license or swapping the detector backend to a permissively licensed runtime (e.g. ONNX Runtime / Apache-2.0 detector).

@@ -4,6 +4,9 @@ on:
   # Called from ci.yml, which decides whether backend changed.
   workflow_call:
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: Lint (ruff)
