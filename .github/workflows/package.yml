@@ -66,11 +66,9 @@ jobs:
         run: |
           # The default Linux build of PyTorch carries several GB of CUDA libraries.
           pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
-          pip install -r requirements.txt pyinstaller pip-licenses
+          pip install -r requirements.txt pyinstaller
           # The packages' licences require their texts to travel with the download.
-          mkdir -p build
-          PYTHONUTF8=1 pip-licenses --with-license-file --no-license-path --with-urls \
-            --format=plain-vertical --output-file=build/THIRD-PARTY-LICENSES.txt
+          python packaging/collect_licences.py build/THIRD-PARTY-LICENSES.txt
           pyinstaller packaging/ceraflaw-backend.spec --noconfirm
       - name: Test the bundle
         working-directory: backend
