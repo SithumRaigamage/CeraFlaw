@@ -1,0 +1,7 @@
+# Reviewed advisories that must not fail CI (CF-2206). Only add one after checking that
+# CeraFlaw does not use the affected code, always with a reason and an expiry date:
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-03-31
+# reason = "Why CeraFlaw is not affected"
